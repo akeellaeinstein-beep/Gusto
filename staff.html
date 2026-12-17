@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Espace équipe — Chez Gusto</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Nunito:wght@500;600;700;800&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body style="padding-bottom: 40px;">
+    <header class="entete-site">
+      <div class="conteneur entete-interne">
+        <a class="marque" href="index.html#accueil">
+          <span class="marque-embleme" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="4" y="11" width="16" height="9" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+          </span>
+          <span>Chez Gusto · Équipe</span>
+        </a>
+        <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-deconnexion" hidden>
+          Déconnexion
+        </button>
+      </div>
+    </header>
+
+    <main class="conteneur page-principale">
+      <!-- Écran de connexion par PIN -->
+      <section id="ecran-connexion" style="max-width: 440px; margin-inline: auto;">
+        <form class="carte-relief formulaire-pile" id="form-pin" novalidate>
+          <p class="surtitre">Accès réservé</p>
+          <h1 class="titre-section">Connexion équipe</h1>
+          <p class="texte-intro">
+            Saisissez le code PIN défini dans la variable d'environnement <code>STAFF_PIN</code> sur Netlify.
+          </p>
+
+          <div class="champ-groupe">
+            <label class="champ-label" for="input-pin">Code PIN</label>
+            <input
+              class="champ-saisie"
+              type="password"
+              id="input-pin"
+              inputmode="numeric"
+              autocomplete="current-password"
+              placeholder="Entrez votre code PIN"
+              required
+            />
+            <span class="message-erreur" id="err-pin" aria-live="polite"></span>
+          </div>
+
+          <button type="submit" class="btn-relief btn-primaire btn-plein" id="btn-entrer-pin">
+            Ouvrir l'espace équipe
+          </button>
+        </form>
+      </section>
+
+      <!-- Espace connecté -->
+      <section id="espace-equipe" hidden>
+        <div class="staff-barre">
+          <div class="onglets-categories" style="margin-bottom: 0;" role="tablist" aria-label="Onglets équipe">
+            <button type="button" role="tab" class="onglet-btn est-actif" aria-selected="true" data-staff-tab="commandes">
+              Commandes
+            </button>
+            <button type="button" role="tab" class="onglet-btn" aria-selected="false" data-staff-tab="scanner">
+              Scanner QR
+            </button>
+          </div>
+          <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-actualiser">
+            Actualiser
+          </button>
+        </div>
+
+        <!-- Onglet 1 : Commandes -->
+        <div id="tab-commandes">
+          <p class="texte-intro" id="staff-info-maj" style="margin-bottom: 16px;">
+            Actualisation automatique toutes les 8 secondes.
+          </p>
+          <div class="staff-commandes" id="liste-commandes"></div>
+        </div>
+
+        <!-- Onglet 2 : Scanner QR -->
+        <div id="tab-scanner" hidden>
+          <div class="carte-relief" style="max-width: 640px; margin-inline: auto;">
+            <h2>Vérifier un reçu client</h2>
+            <p class="texte-intro" style="margin-bottom: 18px;">
+              Scannez le QR code avec la caméra arrière ou saisissez manuellement la référence du reçu.
+            </p>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+              <button type="button" class="btn-relief btn-primaire btn-petit" id="btn-demarrer-cam">
+                Démarrer la caméra
+              </button>
+              <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-arreter-cam" hidden>
+                Arrêter la caméra
+              </button>
+            </div>
+
+            <div class="scanner-video-boite" id="boite-video" hidden>
+              <video id="video-scanner" playsinline muted></video>
+            </div>
+            <p class="message-erreur" id="msg-camera" style="margin-top: 8px;"></p>
+
+            <form class="formulaire-pile" id="form-verif-manuelle" style="margin-top: 16px;" novalidate>
+              <div class="champ-groupe">
+                <label class="champ-label" for="input-ref-manuel">Saisie manuelle de la référence</label>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                  <input
+                    class="champ-saisie"
+                    type="text"
+                    id="input-ref-manuel"
+                    placeholder="Ex. : GUS-AB3K9P"
+                    style="flex: 1; min-width: 200px; text-transform: uppercase;"
+                  />
+                  <button type="submit" class="btn-relief btn-primaire btn-petit">Vérifier</button>
+                </div>
+              </div>
+            </form>
+
+            <div id="resultat-scanner"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module">
+      import data from "./data.mjs";
+
+      const CLE_SESSION_PIN = "chez_gusto_staff_pin";
+      let timerCommandes = null;
+      let fluxCamera = null;
+      let timerScan = null;
+
+      /* Échappement strict de tout texte client (& < > ' ") avant insertion HTML */
+      function echapperHtml(valeur) {
+        return String(valeur || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/'/g, "&#39;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function formaterPrix(montant) {
+        const n = Math.round(Number(montant) || 0);
+        return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + "\u00A0FCFA";
+      }
+
+      function formaterHeureBrazzaville(iso) {
+        try {
+          return new Intl.DateTimeFormat("fr-FR", {
+            timeZone: "Africa/Brazzaville",
+            dateStyle: "short",
+            timeStyle: "short"
+          }).format(new Date(iso));
+        } catch {
+          return String(iso || "");
+        }
+      }
+
+      /* Formate un numéro client vers WhatsApp (ajoute l'indicatif 242 s'il manque) */
+      function formaterNumeroWhatsAppClient(telephone) {
+        const chiffres = String(telephone || "").replace(/\D/g, "");
+        if (!chiffres) return "";
+        if (chiffres.startsWith("242")) return chiffres;
+        return "242" + chiffres;
+      }
+
+      function obtenirPin() {
+        try {
+          return window.sessionStorage.getItem(CLE_SESSION_PIN) || "";
+        } catch {
+          return "";
+        }
+      }
+
+      function enregistrerPin(pin) {
+        try {
+          if (pin) window.sessionStorage.setItem(CLE_SESSION_PIN, pin);
+          else window.sessionStorage.removeItem(CLE_SESSION_PIN);
+        } catch {
+          // Ignorer si sessionStorage bloqué
+        }
+      }
+
+      const ecranConnexion = document.getElementById("ecran-connexion");
+      const espaceEquipe = document.getElementById("espace-equipe");
+      const btnDeconnexion = document.getElementById("btn-deconnexion");
+      const errPin = document.getElementById("err-pin");
+
+      function deconnecter(messageErreur) {
+        enregistrerPin("");
+        if (timerCommandes) {
+          clearInterval(timerCommandes);
+          timerCommandes = null;
+        }
+        arreterCamera();
+        ecranConnexion.hidden = false;
+        espaceEquipe.hidden = true;
+        btnDeconnexion.hidden = true;
+        if (messageErreur && errPin) errPin.textContent = messageErreur;
+      }
+
+      function entrerEspaceEquipe() {
+        ecranConnexion.hidden = true;
+        espaceEquipe.hidden = false;
+        btnDeconnexion.hidden = false;
+        if (errPin) errPin.textContent = "";
+        if (!timerCommandes) {
+          timerCommandes = setInterval(chargerCommandes, 8000);
+        }
+      }
+
+      function construireLienRecuWhatsApp(commande) {
+        const waNum = formaterNumeroWhatsAppClient(commande.phone);
+        const lienRecu = `${window.location.origin}/recu.html?r=${encodeURIComponent(commande.ref)}`;
+        const message = [
+          `Bonjour ${commande.name}, votre commande *${commande.ref}* chez *${data.resto.name}* est confirmée !`,
+          `Total : ${formaterPrix(commande.total)} (${commande.pay})`,
+          `Voici votre reçu officiel avec QR code : ${lienRecu}`
+        ].join("\n");
+        return `https://wa.me/${waNum}?text=${encodeURIComponent(message)}`;
+      }
+
+      function rendreListeCommandes(commandes) {
+        const conteneur = document.getElementById("liste-commandes");
+        if (!commandes || commandes.length === 0) {
+          conteneur.innerHTML = `<div class="carte-relief"><p class="texte-intro">Aucune commande enregistrée pour le moment.</p></div>`;
+          return;
+        }
+
+        conteneur.innerHTML = commandes
+          .map((c) => {
+            let libStatut = "En attente";
+            let clsStatut = "badge-statut";
+            if (c.status === "paid") {
+              libStatut = "Payé";
+              clsStatut = "badge-statut badge-statut--paid";
+            } else if (c.status === "refused") {
+              libStatut = "Refusé";
+              clsStatut = "badge-statut badge-statut--refused";
+            }
+
+            const platsHtml = (c.items || [])
+              .map((it) => `${Number(it.qty)}× ${echapperHtml(it.name)}`)
+              .join(", ");
+
+            const actions =
+              c.status === "pending"
+                ? `<button type="button" class="btn-relief btn-primaire btn-petit" data-staff-set="paid" data-ref="${echapperHtml(c.ref)}">Paiement reçu</button>
+                   <button type="button" class="btn-relief btn-secondaire btn-petit" data-staff-set="refused" data-ref="${echapperHtml(c.ref)}">Refuser</button>`
+                : c.status === "paid"
+                ? `<a class="btn-relief btn-sombre btn-petit" href="${echapperHtml(construireLienRecuWhatsApp(c))}" target="_blank" rel="noopener noreferrer">Envoyer le reçu</a>`
+                : "";
+
+            return `
+              <article class="carte-relief">
+                <div class="staff-commande-entete">
+                  <div>
+                    <strong class="recu-reference tabular-nums" style="font-size: 1.25rem;">${echapperHtml(c.ref)}</strong>
+                    <div style="font-size: 0.88rem; color: var(--encre-douce); font-weight: 700;">
+                      ${echapperHtml(formaterHeureBrazzaville(c.createdAt))} (Brazzaville)
+                    </div>
+                  </div>
+                  <span class="${clsStatut}">${echapperHtml(libStatut)}</span>
+                </div>
+
+                <div style="display: grid; gap: 6px; font-size: 0.95rem;">
+                  <div><strong>Client :</strong> ${echapperHtml(c.name)} · <span class="tabular-nums">${echapperHtml(c.phone || "")}</span></div>
+                  <div><strong>Mode :</strong> ${echapperHtml(c.mode)}${c.address ? ` — ${echapperHtml(c.address)}` : ""}</div>
+                  <div><strong>Plats :</strong> ${platsHtml}</div>
+                  <div><strong>Paiement :</strong> ${echapperHtml(c.pay)} · <strong class="tabular-nums">${formaterPrix(c.total)}</strong></div>
+                  ${c.note ? `<div><strong>Note :</strong> ${echapperHtml(c.note)}</div>` : ""}
+                </div>
+
+                ${actions ? `<div class="staff-actions">${actions}</div>` : ""}
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      async function chargerCommandes(estConnexionInitiale = false) {
+        const pin = obtenirPin();
+        if (!pin) {
+          deconnecter("");
+          return false;
+        }
+        try {
+          const res = await fetch("/api/staff/list", {
+            headers: { "x-pin": pin },
+            cache: "no-store"
+          });
+          if (res.status === 401) {
+            deconnecter(estConnexionInitiale ? "Code PIN invalide ou STAFF_PIN non configuré sur le serveur." : "Session expirée ou PIN invalide.");
+            return false;
+          }
+          const json = await res.json();
+          if (!res.ok) throw new Error(json.error || "Erreur serveur");
+          entrerEspaceEquipe();
+          rendreListeCommandes(json.orders || []);
+          return true;
+        } catch {
+          if (estConnexionInitiale && errPin) {
+            errPin.textContent = "Impossible de joindre l'API (/api/staff/list).";
+          }
+          return false;
+        }
+      }
+
+      async function changerStatut(ref, status) {
+        const pin = obtenirPin();
+        if (!pin) return;
+        try {
+          const res = await fetch("/api/staff/set", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-pin": pin },
+            body: JSON.stringify({ ref, status })
+          });
+          if (res.status === 401) {
+            deconnecter("Code PIN invalide.");
+            return;
+          }
+          if (res.ok) {
+            await chargerCommandes();
+          }
+        } catch {
+          // Ignorer erreur transitoire
+        }
+      }
+
+      /* --- Scanner QR --- */
+      function extraireReference(texteScanne) {
+        const brut = String(texteScanne || "").trim();
+        const match = brut.toUpperCase().match(/GUS-[A-HJ-NP-Z2-9]{6}/);
+        return match ? match[0] : brut.toUpperCase();
+      }
+
+      async function verifierRecu(refBrute) {
+        const ref = extraireReference(refBrute);
+        const resultatEl = document.getElementById("resultat-scanner");
+        if (!ref) return;
+
+        try {
+          const res = await fetch(`/api/orders/${encodeURIComponent(ref)}`, {
+            headers: { "x-pin": obtenirPin() },
+            cache: "no-store"
+          });
+          if (res.status === 404 || res.status === 400) {
+            resultatEl.innerHTML = `
+              <div class="verdict-scanner verdict-scanner--alerte">
+                <div class="verdict-titre">REÇU INCONNU</div>
+                <p style="margin-bottom: 0;">Aucune commande trouvée pour « ${echapperHtml(ref)} ».</p>
+              </div>`;
+            return;
+          }
+          const c = await res.json();
+          if (c.status === "paid") {
+            const platsHtml = (c.items || []).map((i) => `${Number(i.qty)}× ${echapperHtml(i.name)}`).join(", ");
+            resultatEl.innerHTML = `
+              <div class="verdict-scanner verdict-scanner--valide">
+                <div class="verdict-titre">REÇU VALIDE, PAYÉ</div>
+                <p style="font-weight: 800; margin-bottom: 8px;" class="tabular-nums">${echapperHtml(c.ref)} · ${formaterPrix(c.total)}</p>
+                <p style="margin-bottom: 4px;">${echapperHtml(c.name)} (${echapperHtml(c.phone || "")}) — ${echapperHtml(c.mode)}</p>
+                <p style="margin-bottom: 0; font-size: 0.92rem;">${platsHtml}</p>
+              </div>`;
+          } else {
+            const detail = c.status === "refused" ? "Commande refusée" : "En attente de confirmation";
+            resultatEl.innerHTML = `
+              <div class="verdict-scanner verdict-scanner--alerte">
+                <div class="verdict-titre">NON PAYÉ</div>
+                <p style="font-weight: 800; margin-bottom: 6px;" class="tabular-nums">${echapperHtml(c.ref)} · ${echapperHtml(detail)}</p>
+                <p style="margin-bottom: 0;">${echapperHtml(c.name)} · ${formaterPrix(c.total)} (${echapperHtml(c.pay)})</p>
+              </div>`;
+          }
+        } catch {
+          resultatEl.innerHTML = `
+            <div class="verdict-scanner verdict-scanner--alerte">
+              <div class="verdict-titre">ERREUR RÉSEAU</div>
+              <p style="margin-bottom: 0;">Impossible de vérifier la référence pour le moment.</p>
+            </div>`;
+        }
+      }
+
+      function arreterCamera() {
+        if (timerScan) {
+          clearInterval(timerScan);
+          timerScan = null;
+        }
+        if (fluxCamera) {
+          fluxCamera.getTracks().forEach((t) => t.stop());
+          fluxCamera = null;
+        }
+        const boite = document.getElementById("boite-video");
+        const btnDemarrer = document.getElementById("btn-demarrer-cam");
+        const btnArreter = document.getElementById("btn-arreter-cam");
+        if (boite) boite.hidden = true;
+        if (btnDemarrer) btnDemarrer.hidden = false;
+        if (btnArreter) btnArreter.hidden = true;
+      }
+
+      async function demarrerCamera() {
+        const msgCam = document.getElementById("msg-camera");
+        const boite = document.getElementById("boite-video");
+        const video = document.getElementById("video-scanner");
+        const btnDemarrer = document.getElementById("btn-demarrer-cam");
+        const btnArreter = document.getElementById("btn-arreter-cam");
+        msgCam.textContent = "";
+
+        if (!("BarcodeDetector" in window)) {
+          msgCam.textContent = "BarcodeDetector n'est pas supporté sur ce navigateur. Utilisez la saisie manuelle ci-dessous.";
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          msgCam.textContent = "Caméra indisponible sur cet appareil. Utilisez la saisie manuelle ci-dessous.";
+          return;
+        }
+
+        try {
+          const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+          fluxCamera = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" }
+          });
+          video.srcObject = fluxCamera;
+          await video.play();
+          boite.hidden = false;
+          btnDemarrer.hidden = true;
+          btnArreter.hidden = false;
+
+          timerScan = setInterval(async () => {
+            if (!fluxCamera || video.readyState < 2) return;
+            try {
+              const codes = await detector.detect(video);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                const refTrouvee = extraireReference(codes[0].rawValue);
+                document.getElementById("input-ref-manuel").value = refTrouvee;
+                arreterCamera();
+                verifierRecu(refTrouvee);
+              }
+            } catch {
+              // Ignorer frame invalide
+            }
+          }, 350);
+        } catch {
+          msgCam.textContent = "Accès caméra refusé ou indisponible. Utilisez la saisie manuelle.";
+          arreterCamera();
+        }
+      }
+
+      /* --- Événements --- */
+      document.getElementById("form-pin").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const pin = document.getElementById("input-pin").value.trim();
+        if (!pin) {
+          errPin.textContent = "Saisissez le code PIN.";
+          return;
+        }
+        enregistrerPin(pin);
+        await chargerCommandes(true);
+      });
+
+      btnDeconnexion.addEventListener("click", () => deconnecter(""));
+      document.getElementById("btn-actualiser").addEventListener("click", () => chargerCommandes());
+
+      document.getElementById("liste-commandes").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-staff-set][data-ref]");
+        if (!btn) return;
+        changerStatut(btn.getAttribute("data-ref"), btn.getAttribute("data-staff-set"));
+      });
+
+      document.querySelectorAll("[data-staff-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.getAttribute("data-staff-tab");
+          document.querySelectorAll("[data-staff-tab]").forEach((b) => {
+            const actif = b === btn;
+            b.classList.toggle("est-actif", actif);
+            b.setAttribute("aria-selected", String(actif));
+          });
+          document.getElementById("tab-commandes").hidden = tab !== "commandes";
+          document.getElementById("tab-scanner").hidden = tab !== "scanner";
+          if (tab !== "scanner") arreterCamera();
+        });
+      });
+
+      document.getElementById("btn-demarrer-cam").addEventListener("click", demarrerCamera);
+      document.getElementById("btn-arreter-cam").addEventListener("click", arreterCamera);
+
+      document.getElementById("form-verif-manuelle").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = document.getElementById("input-ref-manuel").value;
+        verifierRecu(val);
+      });
+
+      if (obtenirPin()) {
+        chargerCommandes(false);
+      }
+    </script>
+  </body>
+</html>

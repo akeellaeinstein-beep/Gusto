@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chez Gusto — Cuisine congolaise et grillades à Brazzaville</title>
+    <meta
+      name="description"
+      content="Chez Gusto au 19 avenue de la Paix à Brazzaville : cuisine congolaise authentique et grillades au feu de bois. Ouvert tous les jours de 10h à 22h."
+    />
+    <meta property="og:title" content="Chez Gusto — Cuisine congolaise et grillades" />
+    <meta
+      property="og:description"
+      content="Commandez en ligne (livraison à Brazzaville, à emporter ou sur place) ou réservez votre table chez Chez Gusto."
+    />
+    <meta property="og:type" content="website" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Nunito:wght@500;600;700;800&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="entete-site">
+      <div class="conteneur entete-interne">
+        <a class="marque" href="#accueil">
+          <span class="marque-embleme" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3c2.5 2.5 4 5.2 4 8a4 4 0 1 1-8 0c0-1.6.6-3.1 1.6-4.5.4 1.2 1.3 2 2.4 2.2-.3-2 .2-3.9 0-5.7Z" />
+              <path d="M5 19h14" />
+            </svg>
+          </span>
+          <span id="header-nom">Chez Gusto</span>
+        </a>
+
+        <div class="statut-horaire" id="statut-direct" role="status" aria-live="polite">
+          <span id="statut-direct-texte">Heure de Brazzaville (UTC+1)</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="conteneur page-principale" id="contenu-principal">
+      <!-- ==================== VUE 1 : ACCUEIL ==================== -->
+      <section class="page-vue" data-vue="accueil" aria-labelledby="titre-accueil">
+        <div class="heros-grille">
+          <div class="heros-contenu">
+            <p class="surtitre">Cuisine congolaise &amp; grillades · Brazzaville</p>
+            <h1 class="heros-titre" id="titre-accueil">
+              Bienvenue <span class="heros-titre-accent" id="accueil-nom">Chez Gusto</span>
+            </h1>
+            <p class="heros-slogan" id="accueil-slogan"></p>
+
+            <div class="heros-actions">
+              <a class="btn-relief btn-primaire" href="#menu">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h10" />
+                </svg>
+                <span>Voir le menu</span>
+              </a>
+              <a class="btn-relief btn-secondaire" href="#reserver">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="16" rx="3" />
+                  <path d="M8 3v4M16 3v4M3 10h18" />
+                </svg>
+                <span>Réserver</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="heros-visuel">
+            <svg viewBox="0 0 420 280" role="img" aria-label="Assiette de spécialités congolaises et grillades Chez Gusto">
+              <rect x="10" y="10" width="400" height="260" rx="18" fill="#fbf7f1" stroke="#e5d6c7" stroke-width="1.5" />
+              <circle cx="210" cy="142" r="96" fill="#ffffff" stroke="#cbb6a2" stroke-width="2.5" />
+              <circle cx="210" cy="142" r="78" fill="#fdf0ed" stroke="#f6d2ca" stroke-width="1.8" />
+              <path d="M138 148 C164 102, 256 100, 284 138 C258 180, 166 182, 138 148 Z" fill="#b52a19" stroke="#510d05" stroke-width="2.2" />
+              <path d="M280 138 L302 124 L298 152 Z" fill="#cf3d2a" stroke="#510d05" stroke-width="2" />
+              <path d="M180 124 L188 158 M204 121 L212 160 M228 123 L236 156" stroke="#510d05" stroke-width="2.6" stroke-linecap="round" />
+              <circle cx="158" cy="138" r="4" fill="#ffffff" />
+              <circle cx="158" cy="138" r="1.8" fill="#241310" />
+              <ellipse cx="172" cy="188" rx="18" ry="10" fill="#f6d2ca" stroke="#841b0e" stroke-width="1.8" />
+              <ellipse cx="204" cy="194" rx="18" ry="10" fill="#ffffff" stroke="#841b0e" stroke-width="1.8" />
+              <ellipse cx="236" cy="188" rx="18" ry="10" fill="#f6d2ca" stroke="#841b0e" stroke-width="1.8" />
+              <path d="M188 66 Q182 54 190 42 M212 62 Q206 50 214 38 M236 66 Q230 54 238 42" fill="none" stroke="#b52a19" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- 3 Cartes pratiques : Livraison, Adresse, Horaires -->
+        <div class="grille-3 bloc-accueil-infos">
+          <article class="carte-relief carte-relief--rouge carte-relief--interactive">
+            <p class="surtitre" style="color: var(--rouge-clair);">Service express</p>
+            <h3>Livraison à domicile</h3>
+            <p style="margin-bottom: 10px;">
+              Partout à Brazzaville en <strong>30 à 45 min</strong>.
+            </p>
+            <p style="margin-bottom: 10px;">
+              Frais : <strong class="tabular-nums" id="accueil-livraison">1 000 FCFA</strong>
+            </p>
+            <p style="margin-bottom: 16px; font-size: 0.94rem;">
+              Paiement : Espèces, MTN MoMo ou Airtel Money.
+            </p>
+            <a class="btn-relief btn-secondaire btn-petit" href="#commander">
+              <span>Commander</span>
+            </a>
+          </article>
+
+          <article class="carte-relief carte-relief--interactive">
+            <div class="info-icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" />
+                <circle cx="12" cy="9" r="2.5" />
+              </svg>
+            </div>
+            <h3>Notre adresse</h3>
+            <p class="texte-intro" id="accueil-adresse" style="margin-bottom: 16px;"></p>
+            <a
+              class="btn-relief btn-secondaire btn-petit"
+              id="accueil-maps"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>Itinéraire Google Maps</span>
+            </a>
+          </article>
+
+          <article class="carte-relief carte-relief--interactive">
+            <div class="info-icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </div>
+            <h3>Horaires d'ouverture</h3>
+            <p class="texte-intro" id="accueil-horaires" style="margin-bottom: 14px;"></p>
+            <div class="statut-horaire" id="accueil-statut-badge">
+              <span id="accueil-statut-texte">Calcul en cours...</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- 3 plats vedettes -->
+        <div class="entete-section entete-section--ligne">
+          <div>
+            <p class="surtitre">Sélection du chef</p>
+            <h2 class="titre-section">Nos 3 plats vedettes</h2>
+          </div>
+          <a class="btn-relief btn-secondaire btn-petit" href="#menu">Tout voir</a>
+        </div>
+        <div class="grille-plats" id="grille-vedettes"></div>
+      </section>
+
+      <!-- ==================== VUE 2 : MENU ==================== -->
+      <section class="page-vue" data-vue="menu" hidden aria-labelledby="titre-menu">
+        <div class="entete-section">
+          <p class="surtitre">Carte complète</p>
+          <h1 class="titre-section" id="titre-menu">Menu &amp; Grillades</h1>
+          <p class="texte-intro">
+            Choisissez une catégorie et ajoutez vos spécialités congolaises au panier.
+          </p>
+        </div>
+
+        <div class="onglets-categories" id="onglets-categories" role="tablist" aria-label="Catégories du menu"></div>
+        <div class="grille-plats" id="grille-menu"></div>
+      </section>
+
+      <!-- ==================== VUE 3 : RÉSERVER ==================== -->
+      <section class="page-vue" data-vue="reserver" hidden aria-labelledby="titre-reserver">
+        <div class="entete-section">
+          <p class="surtitre">19 avenue de la Paix · Brazzaville</p>
+          <h1 class="titre-section" id="titre-reserver">Réserver une table</h1>
+          <p class="texte-intro">
+            Réservez pour 1 à 12 personnes pendant nos horaires d'ouverture (10h00 à 22h00).
+          </p>
+        </div>
+
+        <div class="grille-2">
+          <form class="carte-relief formulaire-pile" id="form-reserver" novalidate>
+            <div class="champ-groupe">
+              <label class="champ-label" for="res-nom">
+                Nom complet <span class="champ-requis" aria-hidden="true">*</span>
+              </label>
+              <input class="champ-saisie" type="text" id="res-nom" required placeholder="Ex. : Patrick Moukoko" />
+              <span class="message-erreur" id="err-res-nom" aria-live="polite"></span>
+            </div>
+
+            <div class="champ-groupe">
+              <label class="champ-label" for="res-tel">
+                Téléphone <span class="champ-requis" aria-hidden="true">*</span>
+              </label>
+              <input class="champ-saisie" type="tel" id="res-tel" required placeholder="Ex. : +242 05 642 30 90" />
+              <span class="message-erreur" id="err-res-tel" aria-live="polite"></span>
+            </div>
+
+            <div class="champ-double">
+              <div class="champ-groupe">
+                <label class="champ-label" for="res-date">
+                  Date <span class="champ-requis" aria-hidden="true">*</span>
+                </label>
+                <input class="champ-saisie" type="date" id="res-date" required />
+                <span class="message-erreur" id="err-res-date" aria-live="polite"></span>
+              </div>
+
+              <div class="champ-groupe">
+                <label class="champ-label" for="res-heure">
+                  Heure (10h – 22h) <span class="champ-requis" aria-hidden="true">*</span>
+                </label>
+                <input class="champ-saisie" type="time" id="res-heure" value="19:00" min="10:00" max="22:00" required />
+                <span class="message-erreur" id="err-res-heure" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <div class="champ-groupe">
+              <label class="champ-label" for="res-personnes">
+                Nombre de personnes (1 à 12) <span class="champ-requis" aria-hidden="true">*</span>
+              </label>
+              <select class="champ-saisie" id="res-personnes" required>
+                <option value="1">1 personne</option>
+                <option value="2" selected>2 personnes</option>
+                <option value="3">3 personnes</option>
+                <option value="4">4 personnes</option>
+                <option value="5">5 personnes</option>
+                <option value="6">6 personnes</option>
+                <option value="7">7 personnes</option>
+                <option value="8">8 personnes</option>
+                <option value="9">9 personnes</option>
+                <option value="10">10 personnes</option>
+                <option value="11">11 personnes</option>
+                <option value="12">12 personnes</option>
+              </select>
+              <span class="message-erreur" id="err-res-personnes" aria-live="polite"></span>
+            </div>
+
+            <div class="champ-groupe">
+              <label class="champ-label" for="res-note">Note ou occasion</label>
+              <textarea class="champ-saisie" id="res-note" placeholder="Anniversaire, table calme, terrasse..."></textarea>
+            </div>
+
+            <button type="submit" class="btn-relief btn-primaire btn-plein">
+              <span>Confirmer la réservation sur WhatsApp</span>
+            </button>
+          </form>
+
+          <aside class="carte-relief carte-relief--blush" id="res-confirmation" hidden>
+            <p class="surtitre">Demande préparée</p>
+            <h2>Référence : <span class="tabular-nums" id="res-ref-valeur"></span></h2>
+            <p class="texte-intro" style="margin-bottom: 16px;" id="res-recap-texte"></p>
+            <a
+              class="btn-relief btn-primaire btn-plein"
+              id="res-lien-wa"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>Ouvrir WhatsApp</span>
+            </a>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== VUE 4 : COMMANDER ==================== -->
+      <section class="page-vue" data-vue="commander" hidden aria-labelledby="titre-commander">
+        <div class="entete-section">
+          <p class="surtitre">Panier &amp; validation</p>
+          <h1 class="titre-section" id="titre-commander">Commander chez Chez Gusto</h1>
+          <p class="texte-intro">
+            Ajustez votre panier, renseignez vos coordonnées et obtenez votre reçu suivi en direct.
+          </p>
+        </div>
+
+        <div class="carte-relief" id="panier-vide" hidden style="text-align: center;">
+          <h2>Votre panier est vide</h2>
+          <p class="texte-intro" style="margin-inline: auto; margin-bottom: 18px;">
+            Ajoutez des plats depuis le menu pour passer votre commande.
+          </p>
+          <a class="btn-relief btn-primaire" href="#menu">Voir le menu</a>
+        </div>
+
+        <div class="grille-2" id="panier-rempli" hidden>
+          <!-- Colonne Panier -->
+          <div class="carte-relief">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px;">
+              <h2 style="margin-bottom: 0;">Votre panier</h2>
+              <a class="btn-relief btn-secondaire btn-petit" href="#menu">+ Ajouter</a>
+            </div>
+            <div class="panier-lignes" id="panier-lignes"></div>
+
+            <div class="totaux-bloc">
+              <div class="totaux-ligne">
+                <span>Sous-total</span>
+                <span class="tabular-nums" id="cmd-sous-total">0 FCFA</span>
+              </div>
+              <div class="totaux-ligne" id="cmd-ligne-livraison">
+                <span>Livraison</span>
+                <span class="tabular-nums" id="cmd-frais-livraison">1 000 FCFA</span>
+              </div>
+              <div class="totaux-ligne totaux-ligne--grand">
+                <span>Total</span>
+                <span class="tabular-nums" id="cmd-total">0 FCFA</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Colonne Formulaire -->
+          <form class="carte-relief formulaire-pile" id="form-commander" novalidate>
+            <h2 style="margin-bottom: 0;">Vos informations</h2>
+
+            <div class="champ-groupe">
+              <label class="champ-label" for="cmd-nom">
+                Nom complet <span class="champ-requis" aria-hidden="true">*</span>
+              </label>
+              <input class="champ-saisie" type="text" id="cmd-nom" required placeholder="Ex. : Nadège Malonga" />
+              <span class="message-erreur" id="err-cmd-nom" aria-live="polite"></span>
+            </div>
+
+            <div class="champ-groupe">
+              <label class="champ-label" for="cmd-tel">
+                Téléphone <span class="champ-requis" aria-hidden="true">*</span>
+              </label>
+              <input class="champ-saisie" type="tel" id="cmd-tel" required placeholder="Ex. : +242 05 642 30 90" />
+              <span class="message-erreur" id="err-cmd-tel" aria-live="polite"></span>
+            </div>
+
+            <fieldset class="champ-groupe" style="border: 0; padding: 0; margin: 0;">
+              <legend class="champ-label" style="margin-bottom: 6px;">Mode de commande</legend>
+              <div class="options-grille options-grille--3">
+                <label class="option-carte">
+                  <input type="radio" name="mode" value="Livraison" checked />
+                  <span>Livraison</span>
+                </label>
+                <label class="option-carte">
+                  <input type="radio" name="mode" value="À emporter" />
+                  <span>À emporter</span>
+                </label>
+                <label class="option-carte">
+                  <input type="radio" name="mode" value="Sur place" />
+                  <span>Sur place</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="champ-groupe" id="groupe-adresse">
+              <label class="champ-label" for="cmd-adresse">
+                Adresse de livraison à Brazzaville <span class="champ-requis" aria-hidden="true">*</span>
+              </label>
+              <input
+                class="champ-saisie"
+                type="text"
+                id="cmd-adresse"
+                required
+                placeholder="Quartier, rue, repère..."
+              />
+              <span class="message-erreur" id="err-cmd-adresse" aria-live="polite"></span>
+            </div>
+
+            <fieldset class="champ-groupe" style="border: 0; padding: 0; margin: 0;">
+              <legend class="champ-label" style="margin-bottom: 6px;">Moyen de paiement</legend>
+              <div class="options-grille options-grille--3">
+                <label class="option-carte">
+                  <input type="radio" name="pay" value="Espèces" checked />
+                  <span>Espèces</span>
+                </label>
+                <label class="option-carte">
+                  <input type="radio" name="pay" value="MTN MoMo" />
+                  <span>MTN MoMo</span>
+                </label>
+                <label class="option-carte">
+                  <input type="radio" name="pay" value="Airtel Money" />
+                  <span>Airtel Money</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="champ-groupe">
+              <label class="champ-label" for="cmd-note">Note (optionnelle)</label>
+              <textarea class="champ-saisie" id="cmd-note" placeholder="Piment à part, code portail..."></textarea>
+            </div>
+
+            <span class="message-erreur" id="err-cmd-serveur" aria-live="polite"></span>
+
+            <button type="submit" class="btn-relief btn-primaire btn-plein" id="btn-valider-commande">
+              <span>Valider ma commande</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== VUE 5 : NOUS CONTACTER ==================== -->
+      <section class="page-vue" data-vue="contact" hidden aria-labelledby="titre-contact">
+        <div class="entete-section">
+          <p class="surtitre">À votre écoute</p>
+          <h1 class="titre-section" id="titre-contact">Nous contacter</h1>
+          <p class="texte-intro">
+            Passez nous voir au restaurant ou contactez-nous directement par téléphone ou WhatsApp.
+          </p>
+        </div>
+
+        <div class="grille-3">
+          <article class="carte-relief">
+            <h3>Adresse</h3>
+            <p class="texte-intro" id="contact-adresse" style="margin-bottom: 16px;"></p>
+            <a
+              class="btn-relief btn-secondaire btn-petit"
+              id="contact-maps"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>Itinéraire</span>
+            </a>
+          </article>
+
+          <article class="carte-relief">
+            <h3>Horaires</h3>
+            <p class="texte-intro" id="contact-horaires" style="margin-bottom: 14px;"></p>
+            <div class="statut-horaire" id="contact-statut-badge">
+              <span id="contact-statut-texte">Calcul en cours...</span>
+            </div>
+          </article>
+
+          <article class="carte-relief carte-relief--blush">
+            <h3>Téléphone &amp; WhatsApp</h3>
+            <p class="texte-intro tabular-nums" id="contact-tel-texte" style="margin-bottom: 16px;"></p>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+              <a class="btn-relief btn-primaire btn-petit" id="contact-appeler" href="#">Appeler</a>
+              <a
+                class="btn-relief btn-sombre btn-petit"
+                id="contact-wa"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                WhatsApp
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Barre de navigation fixe en bas de l'écran -->
+    <nav class="nav-bas" aria-label="Navigation principale">
+      <div class="nav-bas-grille">
+        <a class="nav-btn" href="#accueil" data-nav="accueil">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 10.5L12 3l9 7.5V21h-6v-6h-6v6H3z" />
+          </svg>
+          <span>Accueil</span>
+        </a>
+        <a class="nav-btn" href="#menu" data-nav="menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          <span>Menu</span>
+        </a>
+        <a class="nav-btn" href="#reserver" data-nav="reserver">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3" />
+            <path d="M8 3v4M16 3v4M3 10h18" />
+          </svg>
+          <span>Réserver</span>
+        </a>
+        <a class="nav-btn" href="#commander" data-nav="commander">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <circle cx="9" cy="20" r="1.5" />
+            <circle cx="17" cy="20" r="1.5" />
+            <path d="M3 4h2l2.3 11h10l2-7H7" />
+          </svg>
+          <span>Commander</span>
+          <span class="nav-badge tabular-nums" id="nav-badge-panier">0</span>
+        </a>
+        <a class="nav-btn" href="#contact" data-nav="contact">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9z" />
+          </svg>
+          <span>Nous contacter</span>
+        </a>
+      </div>
+    </nav>
+
+    <div class="toast-panier" id="toast-panier" role="status" aria-live="polite"></div>
+  </body>
+</html>

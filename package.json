@@ -1,0 +1,14 @@
+{
+  "name": "chez-gusto",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node -e \"import('node:http').then(async({default:h})=>{const fs=await import('node:fs/promises'),p=await import('node:path'),m={'.html':'text/html;charset=utf-8','.js':'application/javascript;charset=utf-8','.mjs':'application/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.json':'application/json;charset=utf-8'};h.createServer(async(q,r)=>{try{const u=new URL(q.url,'http://localhost').pathname,f=p.resolve('.',u==='/'?'index.html':u.slice(1));if(!f.startsWith(p.resolve('.')))return r.writeHead(403).end();const d=await fs.readFile(f);r.writeHead(200,{'Content-Type':m[p.extname(f)]||'application/octet-stream'}).end(d)}catch{r.writeHead(404).end('Not found')}}).listen(3000,'0.0.0.0')})\"",
+    "build": "node --check data.mjs && node --check app.js && node --check netlify/functions/api.mjs",
+    "lint": "node --check data.mjs && node --check app.js && node --check netlify/functions/api.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}
