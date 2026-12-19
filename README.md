@@ -7,10 +7,10 @@ Site complet pour le restaurant **Chez Gusto** (cuisine congolaise et grillades 
 ## Structure des fichiers
 
 - `data.mjs` : **seule source de vérité** (informations du restaurant + liste des plats), importée à la fois par le site et par l'API serverless.
-- `index.html`, `app.js`, `style.css` : site principal en une page avec navigation par hash (`#accueil`, `#menu`, `#reserver`, `#commander`, `#contact`).
-- `recu.html` : page de suivi et reçu client (`recu.html?r=GUS-XXXXXX`), actualisée automatiquement toutes les 6 secondes tant que la commande est en attente, puis avec QR code et impression PDF dès confirmation du paiement.
-- `staff.html` : espace équipe protégé par code PIN (`Commandes` + `Scanner QR`).
-- `netlify/functions/api.mjs` : API serverless Netlify v2 (`/api/*`) connectée à `@netlify/blobs` (`getStore('orders')`).
+- `index.html`, `app.js`, `style.css` : site principal en une page avec navigation par hash (`#accueil`, `#menu`, `#reserver`, `#commander`, `#contact`, `#parametres`). La zone **Paramètres** (accessible depuis l'en-tête) regroupe le thème (`Tomate`, `Forêt`, `Sombre`), les notifications, le son et le déverrouillage de l'espace équipe par mot de passe.
+- `recu.html` : page de suivi et reçu client pour les commandes (`recu.html?r=GUS-XXXXXX`) et les réservations (`recu.html?r=RES-XXXXXX`), actualisée toutes les 6 secondes tant que la fiche est en attente, puis avec QR code et impression PDF dès validation.
+- `staff.html` : espace équipe protégé par `STAFF_PIN` (`Commandes`, `Réservations`, `Saisie manuelle` et `Scanner QR` compatible `GUS-` / `RES-`).
+- `netlify/functions/api.mjs` : API serverless Netlify v2 (`/api/*`) connectée à `@netlify/blobs` (`getStore('orders')` et `getStore('reservations')`).
 - `netlify.toml` : configuration Netlify (`publish = "."`).
 - `package.json` : module ES avec l'unique dépendance `@netlify/blobs`.
 

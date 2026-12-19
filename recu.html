@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Reçu de commande — Chez Gusto Brazzaville</title>
+    <title>Reçu &amp; suivi — Chez Gusto Brazzaville</title>
     <meta
       name="description"
-      content="Suivi en direct et reçu officiel de votre commande Chez Gusto à Brazzaville."
+      content="Suivi en direct et reçu officiel de votre commande ou réservation Chez Gusto à Brazzaville."
     />
     <link
       rel="icon"
@@ -19,6 +19,14 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Nunito:wght@500;600;700;800&display=swap"
     />
     <link rel="stylesheet" href="style.css" />
+    <script>
+      try {
+        var p = JSON.parse(localStorage.getItem("chez_gusto_prefs_v1") || "{}");
+        if (p && (p.theme === "emeraude" || p.theme === "sombre")) {
+          document.documentElement.setAttribute("data-theme", p.theme);
+        }
+      } catch (e) {}
+    </script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   </head>
   <body style="padding-bottom: 40px;">
@@ -39,14 +47,17 @@
 
     <main class="conteneur page-principale">
       <div class="carte-relief recu-carte" id="recu-chargement">
-        <h2>Chargement de votre reçu...</h2>
-        <p class="texte-intro">Récupération des informations de votre commande.</p>
+        <h2>Chargement de votre suivi...</h2>
+        <p class="texte-intro">Récupération des informations en direct.</p>
       </div>
 
       <div class="carte-relief recu-carte" id="recu-erreur" hidden>
-        <h2>Commande introuvable</h2>
+        <h2 id="recu-erreur-titre">Référence introuvable</h2>
         <p class="texte-intro" id="recu-erreur-msg" style="margin-bottom: 18px;"></p>
-        <a class="btn-relief btn-primaire" href="index.html#commander">Passer une commande</a>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <a class="btn-relief btn-primaire" href="index.html#menu">Voir le menu</a>
+          <a class="btn-relief btn-secondaire" href="index.html#reserver">Réserver une table</a>
+        </div>
       </div>
 
       <article class="carte-relief recu-carte" id="recu-contenu" hidden></article>
@@ -101,6 +112,28 @@
         ].filter(Boolean);
 
         return `https://wa.me/${data.resto.wa}?text=${encodeURIComponent(lignes.join("\n"))}`;
+      }
+
+      function construireMessageWhatsAppReservation(reservation) {
+        const urlRecu = `${window.location.origin}${window.location.pathname}?r=${encodeURIComponent(reservation.ref)}`;
+        const lignes = [
+          `*RÉSERVATION ${reservation.ref} — ${data.resto.name}*`,
+          `Nom : ${reservation.name}`,
+          `Date : ${reservation.date}`,
+          `Heure : ${reservation.time}`,
+          `Convives : ${reservation.guests}`,
+          reservation.note ? `Note : ${reservation.note}` : "",
+          `Suivi : ${urlRecu}`
+        ].filter(Boolean);
+
+        return `https://wa.me/${data.resto.wa}?text=${encodeURIComponent(lignes.join("\n"))}`;
+      }
+
+      function arreterPolling() {
+        if (timerPolling) {
+          clearInterval(timerPolling);
+          timerPolling = null;
+        }
       }
 
       const params = new URLSearchParams(window.location.search);
@@ -281,38 +314,166 @@
           if (btnPrint) {
             btnPrint.addEventListener("click", () => window.print());
           }
-          if (timerPolling) {
-            clearInterval(timerPolling);
-            timerPolling = null;
-          }
-        } else if (commande.status === "refused" && timerPolling) {
-          clearInterval(timerPolling);
-          timerPolling = null;
+          arreterPolling();
+        } else if (commande.status === "refused") {
+          arreterPolling();
         }
       }
 
-      async function chargerCommande() {
+      function rendreReservation(reservation) {
+        elChargement.hidden = true;
+        elErreur.hidden = true;
+        elContenu.hidden = false;
+
+        let libelleStatut = "En attente de confirmation";
+        let classeStatut = "badge-statut";
+        if (reservation.status === "confirmed") {
+          libelleStatut = "Réservation confirmée";
+          classeStatut = "badge-statut badge-statut--confirmed";
+        } else if (reservation.status === "declined") {
+          libelleStatut = "Réservation refusée";
+          classeStatut = "badge-statut badge-statut--refused";
+        }
+
+        const estPending = reservation.status === "pending";
+        const estConfirmed = reservation.status === "confirmed";
+        const waUrl = construireMessageWhatsAppReservation(reservation);
+        const urlRecu = `${window.location.origin}${window.location.pathname}?r=${encodeURIComponent(reservation.ref)}`;
+        const nbPersonnes = Number(reservation.guests) || 1;
+
+        const blocWhatsApp = estPending
+          ? `<div class="recu-actions non-imprimable">
+              <a class="btn-relief btn-primaire" href="${echapperHtml(waUrl)}" target="_blank" rel="noopener noreferrer">
+                <span>Envoyer ma réservation sur WhatsApp</span>
+              </a>
+            </div>
+            <p class="texte-intro" style="margin-top: 12px; font-size: 0.88rem;">
+              Actualisation automatique toutes les 6 secondes en attente de confirmation par le restaurant.
+            </p>`
+          : "";
+
+        const blocRefusee =
+          reservation.status === "declined"
+            ? `<div class="encart-paiement">
+                <p style="font-weight: 800; color: var(--rouge-fonce); margin-bottom: 6px;">
+                  Nous ne pouvons malheureusement pas confirmer ce créneau.
+                </p>
+                <p style="margin-bottom: 0;">
+                  Contactez-nous par téléphone ou choisissez un autre horaire.
+                </p>
+              </div>
+              <div class="recu-actions non-imprimable">
+                <a class="btn-relief btn-primaire" href="index.html#reserver">Choisir un autre créneau</a>
+                <a class="btn-relief btn-secondaire" href="index.html#contact">Nous contacter</a>
+              </div>`
+            : "";
+
+        const blocQr = estConfirmed
+          ? `<div class="recu-qr-boite">
+              <div class="qr-conteneur" id="qr-boite-recu"></div>
+              <span class="tabular-nums" style="font-weight: 800; font-size: 0.92rem;">${echapperHtml(reservation.ref)}</span>
+              <span style="font-size: 0.82rem; color: var(--encre-douce);">Présentez ce QR code à votre arrivée</span>
+            </div>`
+          : "";
+
+        const blocActionsConfirmee = estConfirmed
+          ? `<div class="recu-actions non-imprimable">
+              <button type="button" class="btn-relief btn-primaire" id="btn-imprimer-recu">
+                <span>Imprimer / Enregistrer en PDF</span>
+              </button>
+              <a class="btn-relief btn-secondaire" href="index.html#menu">Voir le menu</a>
+            </div>`
+          : "";
+
+        elContenu.innerHTML = `
+          <div class="recu-entete">
+            <div>
+              <p class="surtitre">Réservation de table · ${echapperHtml(data.resto.name)}</p>
+              <div class="recu-reference tabular-nums">${echapperHtml(reservation.ref)}</div>
+              <p class="texte-intro" style="font-size: 0.9rem;">
+                Enregistrée le ${echapperHtml(formaterHeureBrazzaville(reservation.createdAt))}
+              </p>
+            </div>
+            <span class="${classeStatut}">${echapperHtml(libelleStatut)}</span>
+          </div>
+
+          <div class="recu-corps">
+            <div>
+              <div class="recu-ligne"><span>Nom</span><strong>${echapperHtml(reservation.name)}</strong></div>
+              <div class="recu-ligne"><span>Date</span><strong class="tabular-nums">${echapperHtml(reservation.date)}</strong></div>
+              <div class="recu-ligne"><span>Heure</span><strong class="tabular-nums">${echapperHtml(reservation.time)}</strong></div>
+              <div class="recu-ligne"><span>Convives</span><strong>${nbPersonnes} ${nbPersonnes > 1 ? "personnes" : "personne"}</strong></div>
+              <div class="recu-ligne"><span>Adresse</span><strong>${echapperHtml(data.resto.address)}</strong></div>
+              ${
+                reservation.note
+                  ? `<div class="recu-ligne"><span>Note</span><strong>${echapperHtml(reservation.note)}</strong></div>`
+                  : ""
+              }
+
+              ${blocWhatsApp}
+              ${blocRefusee}
+              ${blocActionsConfirmee}
+            </div>
+            ${blocQr}
+          </div>
+        `;
+
+        if (estConfirmed) {
+          afficherQrCode(urlRecu, reservation.ref);
+          const btnPrint = document.getElementById("btn-imprimer-recu");
+          if (btnPrint) {
+            btnPrint.addEventListener("click", () => window.print());
+          }
+          arreterPolling();
+        } else if (reservation.status === "declined") {
+          arreterPolling();
+        }
+      }
+
+      const estReservation = ref.startsWith("RES-");
+      const estCommande = ref.startsWith("GUS-");
+
+      async function chargerSuivi() {
         if (!ref) {
-          afficherErreur("Aucune référence de commande fournie dans l'adresse.");
+          afficherErreur("Aucune référence de commande ou réservation fournie dans l'adresse.");
           return;
         }
+        if (!estReservation && !estCommande) {
+          afficherErreur("Format de référence invalide (attendu : GUS-XXXXXX ou RES-XXXXXX).");
+          return;
+        }
+
+        const endpoint = estReservation
+          ? `/api/reservations/${encodeURIComponent(ref)}`
+          : `/api/orders/${encodeURIComponent(ref)}`;
+
         try {
-          const res = await fetch(`/api/orders/${encodeURIComponent(ref)}`, { cache: "no-store" });
+          const res = await fetch(endpoint, { cache: "no-store" });
           const json = await res.json().catch(() => ({}));
           if (!res.ok) {
-            afficherErreur(json.error || "Impossible de retrouver cette commande.");
+            document.getElementById("recu-erreur-titre").textContent = estReservation
+              ? "Réservation introuvable"
+              : "Commande introuvable";
+            afficherErreur(json.error || "Impossible de retrouver cette référence.");
+            arreterPolling();
             return;
           }
-          rendreCommande(json);
+
+          if (estReservation) {
+            rendreReservation(json);
+          } else {
+            rendreCommande(json);
+          }
+
           if (json.status === "pending" && !timerPolling) {
-            timerPolling = setInterval(chargerCommande, 6000);
+            timerPolling = setInterval(chargerSuivi, 6000);
           }
         } catch {
           afficherErreur("Connexion impossible avec le serveur pour le moment.");
         }
       }
 
-      chargerCommande();
+      chargerSuivi();
     </script>
   </body>
 </html>

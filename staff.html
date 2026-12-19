@@ -16,6 +16,15 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Nunito:wght@500;600;700;800&display=swap"
     />
     <link rel="stylesheet" href="style.css" />
+    <script>
+      try {
+        var p = JSON.parse(localStorage.getItem("chez_gusto_prefs_v1") || "{}");
+        if (p && (p.theme === "emeraude" || p.theme === "sombre")) {
+          document.documentElement.setAttribute("data-theme", p.theme);
+        }
+      } catch (e) {}
+    </script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   </head>
   <body style="padding-bottom: 40px;">
     <header class="entete-site">
@@ -29,9 +38,12 @@
           </span>
           <span>Chez Gusto · Équipe</span>
         </a>
-        <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-deconnexion" hidden>
-          Déconnexion
-        </button>
+        <div class="entete-droite">
+          <a class="btn-relief btn-secondaire btn-petit" href="index.html#parametres">Paramètres</a>
+          <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-deconnexion" hidden>
+            Déconnexion
+          </button>
+        </div>
       </div>
     </header>
 
@@ -42,16 +54,15 @@
           <p class="surtitre">Accès réservé</p>
           <h1 class="titre-section">Connexion équipe</h1>
           <p class="texte-intro">
-            Saisissez le code PIN défini dans la variable d'environnement <code>STAFF_PIN</code> sur Netlify.
+            Saisissez le mot de passe secret défini dans <code>STAFF_PIN</code> sur Netlify.
           </p>
 
           <div class="champ-groupe">
-            <label class="champ-label" for="input-pin">Code PIN</label>
+            <label class="champ-label" for="input-pin">Mot de passe / Code PIN</label>
             <input
               class="champ-saisie"
               type="password"
               id="input-pin"
-              inputmode="numeric"
               autocomplete="current-password"
               placeholder="Entrez votre code PIN"
               required
@@ -72,6 +83,12 @@
             <button type="button" role="tab" class="onglet-btn est-actif" aria-selected="true" data-staff-tab="commandes">
               Commandes
             </button>
+            <button type="button" role="tab" class="onglet-btn" aria-selected="false" data-staff-tab="reservations">
+              Réservations
+            </button>
+            <button type="button" role="tab" class="onglet-btn" aria-selected="false" data-staff-tab="saisie">
+              Saisie manuelle
+            </button>
             <button type="button" role="tab" class="onglet-btn" aria-selected="false" data-staff-tab="scanner">
               Scanner QR
             </button>
@@ -83,18 +100,217 @@
 
         <!-- Onglet 1 : Commandes -->
         <div id="tab-commandes">
-          <p class="texte-intro" id="staff-info-maj" style="margin-bottom: 16px;">
+          <p class="texte-intro" style="margin-bottom: 16px;">
             Actualisation automatique toutes les 8 secondes.
           </p>
           <div class="staff-commandes" id="liste-commandes"></div>
         </div>
 
-        <!-- Onglet 2 : Scanner QR -->
+        <!-- Onglet 2 : Réservations -->
+        <div id="tab-reservations" hidden>
+          <p class="texte-intro" style="margin-bottom: 16px;">
+            Confirmez ou refusez les demandes de table, puis envoyez le lien du reçu au client sur WhatsApp.
+          </p>
+          <div class="staff-commandes" id="liste-reservations"></div>
+        </div>
+
+        <!-- Onglet 3 : Saisie manuelle -->
+        <div id="tab-saisie" hidden>
+          <div class="carte-relief" style="max-width: 820px; margin-inline: auto;">
+            <h2>Saisie manuelle (WhatsApp / téléphone)</h2>
+            <p class="texte-intro" style="margin-bottom: 18px;">
+              Collez le message reçu sur WhatsApp, analysez-le si besoin, vérifiez les champs puis créez le reçu officiel avec QR code.
+            </p>
+
+            <div class="champ-groupe" style="margin-bottom: 18px;">
+              <label class="champ-label" for="manual-raw-msg">Message WhatsApp reçu (optionnel)</label>
+              <textarea
+                class="champ-saisie"
+                id="manual-raw-msg"
+                placeholder="Ex. : Bonjour, je suis Nadège Malonga (+242 06 500 12 34). Je veux 2 Poulet moambe et 1 Jus de bissap en livraison à Bacongo rue Mbochi. Paiement MTN MoMo."
+              ></textarea>
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px;">
+                <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-analyser-msg">
+                  Analyser le message
+                </button>
+                <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-vider-saisie">
+                  Réinitialiser le formulaire
+                </button>
+              </div>
+              <span id="info-analyse" style="font-size: 0.88rem; color: var(--encre-douce); font-weight: 700;"></span>
+            </div>
+
+            <form class="formulaire-pile" id="form-saisie-manuelle" novalidate>
+              <fieldset class="champ-groupe" style="border: 0; padding: 0; margin: 0;">
+                <legend class="champ-label" style="margin-bottom: 6px;">Type de reçu</legend>
+                <div class="options-grille" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                  <label class="option-carte">
+                    <input type="radio" name="manual-type" value="order" checked />
+                    <span>Commande (GUS-)</span>
+                  </label>
+                  <label class="option-carte">
+                    <input type="radio" name="manual-type" value="reservation" />
+                    <span>Réservation (RES-)</span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <div class="champ-double">
+                <div class="champ-groupe">
+                  <label class="champ-label" for="manual-nom">Nom complet *</label>
+                  <input class="champ-saisie" type="text" id="manual-nom" required placeholder="Nom du client" />
+                </div>
+                <div class="champ-groupe">
+                  <label class="champ-label" for="manual-tel">Téléphone *</label>
+                  <input class="champ-saisie" type="tel" id="manual-tel" required placeholder="+242 05 642 30 90" />
+                </div>
+              </div>
+
+              <!-- Champs Commande -->
+              <div id="bloc-manual-order" class="formulaire-pile">
+                <fieldset class="champ-groupe" style="border: 0; padding: 0; margin: 0;">
+                  <legend class="champ-label" style="margin-bottom: 6px;">Mode</legend>
+                  <div class="options-grille options-grille--3">
+                    <label class="option-carte">
+                      <input type="radio" name="manual-mode" value="Livraison" checked />
+                      <span>Livraison</span>
+                    </label>
+                    <label class="option-carte">
+                      <input type="radio" name="manual-mode" value="À emporter" />
+                      <span>À emporter</span>
+                    </label>
+                    <label class="option-carte">
+                      <input type="radio" name="manual-mode" value="Sur place" />
+                      <span>Sur place</span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <div class="champ-groupe" id="groupe-manual-adresse">
+                  <label class="champ-label" for="manual-adresse">Adresse de livraison *</label>
+                  <input class="champ-saisie" type="text" id="manual-adresse" placeholder="Quartier, rue, repère..." />
+                </div>
+
+                <fieldset class="champ-groupe" style="border: 0; padding: 0; margin: 0;">
+                  <legend class="champ-label" style="margin-bottom: 6px;">Paiement</legend>
+                  <div class="options-grille options-grille--3">
+                    <label class="option-carte">
+                      <input type="radio" name="manual-pay" value="Espèces" checked />
+                      <span>Espèces</span>
+                    </label>
+                    <label class="option-carte">
+                      <input type="radio" name="manual-pay" value="MTN MoMo" />
+                      <span>MTN MoMo</span>
+                    </label>
+                    <label class="option-carte">
+                      <input type="radio" name="manual-pay" value="Airtel Money" />
+                      <span>Airtel Money</span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <div class="champ-groupe">
+                  <label class="champ-label">Plats et quantités *</label>
+                  <div class="saisie-plats-liste" id="manual-plats-liste"></div>
+                  <div class="totaux-bloc" style="margin-top: 10px; padding-top: 12px;">
+                    <div class="totaux-ligne">
+                      <span>Sous-total estimé</span>
+                      <span class="tabular-nums" id="manual-sous-total">0 FCFA</span>
+                    </div>
+                    <div class="totaux-ligne" id="manual-ligne-livraison">
+                      <span>Livraison</span>
+                      <span class="tabular-nums" id="manual-frais-livraison">1 000 FCFA</span>
+                    </div>
+                    <div class="totaux-ligne totaux-ligne--grand">
+                      <span>Total estimé</span>
+                      <span class="tabular-nums" id="manual-total">0 FCFA</span>
+                    </div>
+                  </div>
+                </div>
+
+                <fieldset class="champ-groupe" style="border: 0; padding: 0; margin: 0;">
+                  <legend class="champ-label" style="margin-bottom: 6px;">Statut initial</legend>
+                  <div class="options-grille" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                    <label class="option-carte">
+                      <input type="radio" name="manual-order-status" value="pending" checked />
+                      <span>En attente</span>
+                    </label>
+                    <label class="option-carte">
+                      <input type="radio" name="manual-order-status" value="paid" />
+                      <span>Déjà payé</span>
+                    </label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <!-- Champs Réservation -->
+              <div id="bloc-manual-reservation" class="formulaire-pile" hidden>
+                <div class="champ-double">
+                  <div class="champ-groupe">
+                    <label class="champ-label" for="manual-date">Date *</label>
+                    <input class="champ-saisie" type="date" id="manual-date" />
+                  </div>
+                  <div class="champ-groupe">
+                    <label class="champ-label" for="manual-heure">Heure (10h – 22h) *</label>
+                    <input class="champ-saisie" type="time" id="manual-heure" value="19:00" min="10:00" max="22:00" />
+                  </div>
+                </div>
+
+                <div class="champ-groupe">
+                  <label class="champ-label" for="manual-personnes">Nombre de personnes (1 à 12) *</label>
+                  <select class="champ-saisie" id="manual-personnes">
+                    <option value="1">1 personne</option>
+                    <option value="2" selected>2 personnes</option>
+                    <option value="3">3 personnes</option>
+                    <option value="4">4 personnes</option>
+                    <option value="5">5 personnes</option>
+                    <option value="6">6 personnes</option>
+                    <option value="7">7 personnes</option>
+                    <option value="8">8 personnes</option>
+                    <option value="9">9 personnes</option>
+                    <option value="10">10 personnes</option>
+                    <option value="11">11 personnes</option>
+                    <option value="12">12 personnes</option>
+                  </select>
+                </div>
+
+                <fieldset class="champ-groupe" style="border: 0; padding: 0; margin: 0;">
+                  <legend class="champ-label" style="margin-bottom: 6px;">Statut initial</legend>
+                  <div class="options-grille" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                    <label class="option-carte">
+                      <input type="radio" name="manual-res-status" value="pending" checked />
+                      <span>En attente</span>
+                    </label>
+                    <label class="option-carte">
+                      <input type="radio" name="manual-res-status" value="confirmed" />
+                      <span>Confirmée</span>
+                    </label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="champ-groupe">
+                <label class="champ-label" for="manual-note">Note (optionnelle)</label>
+                <textarea class="champ-saisie" id="manual-note" placeholder="Précisions client..."></textarea>
+              </div>
+
+              <span class="message-erreur" id="err-manual" aria-live="polite"></span>
+
+              <button type="submit" class="btn-relief btn-primaire btn-plein" id="btn-creer-recu">
+                Créer le reçu
+              </button>
+            </form>
+
+            <div id="manual-resultat-zone" hidden></div>
+          </div>
+        </div>
+
+        <!-- Onglet 4 : Scanner QR -->
         <div id="tab-scanner" hidden>
           <div class="carte-relief" style="max-width: 640px; margin-inline: auto;">
-            <h2>Vérifier un reçu client</h2>
+            <h2>Vérifier un reçu ou une réservation</h2>
             <p class="texte-intro" style="margin-bottom: 18px;">
-              Scannez le QR code avec la caméra arrière ou saisissez manuellement la référence du reçu.
+              Scannez le QR code avec la caméra arrière ou saisissez une référence <strong>GUS-</strong> ou <strong>RES-</strong>.
             </p>
 
             <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
@@ -119,8 +335,8 @@
                     class="champ-saisie"
                     type="text"
                     id="input-ref-manuel"
-                    placeholder="Ex. : GUS-AB3K9P"
-                    style="flex: 1; min-width: 200px; text-transform: uppercase;"
+                    placeholder="Ex. : GUS-AB3K9P ou RES-CD4M7X"
+                    style="flex: 1; min-width: 220px; text-transform: uppercase;"
                   />
                   <button type="submit" class="btn-relief btn-primaire btn-petit">Vérifier</button>
                 </div>
@@ -137,9 +353,10 @@
       import data from "./data.mjs";
 
       const CLE_SESSION_PIN = "chez_gusto_staff_pin";
-      let timerCommandes = null;
+      let timerRafraichissement = null;
       let fluxCamera = null;
       let timerScan = null;
+      const quantitesManuelles = new Map();
 
       /* Échappement strict de tout texte client (& < > ' ") avant insertion HTML */
       function echapperHtml(valeur) {
@@ -151,9 +368,23 @@
           .replace(/"/g, "&quot;");
       }
 
+      function normaliserTexte(chaine) {
+        return String(chaine || "")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
+      }
+
       function formaterPrix(montant) {
         const n = Math.round(Number(montant) || 0);
         return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + "\u00A0FCFA";
+      }
+
+      function formaterDateIsoBrazzaville() {
+        const maintenant = new Date();
+        const utcMs = maintenant.getTime() + maintenant.getTimezoneOffset() * 60000;
+        const b = new Date(utcMs + 3600000);
+        return `${b.getFullYear()}-${String(b.getMonth() + 1).padStart(2, "0")}-${String(b.getDate()).padStart(2, "0")}`;
       }
 
       function formaterHeureBrazzaville(iso) {
@@ -200,9 +431,9 @@
 
       function deconnecter(messageErreur) {
         enregistrerPin("");
-        if (timerCommandes) {
-          clearInterval(timerCommandes);
-          timerCommandes = null;
+        if (timerRafraichissement) {
+          clearInterval(timerRafraichissement);
+          timerRafraichissement = null;
         }
         arreterCamera();
         ecranConnexion.hidden = false;
@@ -216,22 +447,56 @@
         espaceEquipe.hidden = false;
         btnDeconnexion.hidden = false;
         if (errPin) errPin.textContent = "";
-        if (!timerCommandes) {
-          timerCommandes = setInterval(chargerCommandes, 8000);
+        if (!timerRafraichissement) {
+          timerRafraichissement = setInterval(chargerDonneesEquipe, 8000);
         }
       }
 
-      function construireLienRecuWhatsApp(commande) {
+      function construireLienRecuWhatsAppCommande(commande) {
         const waNum = formaterNumeroWhatsAppClient(commande.phone);
         const lienRecu = `${window.location.origin}/recu.html?r=${encodeURIComponent(commande.ref)}`;
         const message = [
-          `Bonjour ${commande.name}, votre commande *${commande.ref}* chez *${data.resto.name}* est confirmée !`,
+          `Bonjour ${commande.name}, votre commande *${commande.ref}* chez *${data.resto.name}* est enregistrée !`,
           `Total : ${formaterPrix(commande.total)} (${commande.pay})`,
-          `Voici votre reçu officiel avec QR code : ${lienRecu}`
+          `Voici votre reçu officiel : ${lienRecu}`
         ].join("\n");
         return `https://wa.me/${waNum}?text=${encodeURIComponent(message)}`;
       }
 
+      function construireLienRecuWhatsAppReservation(reservation) {
+        const waNum = formaterNumeroWhatsAppClient(reservation.phone);
+        const lienRecu = `${window.location.origin}/recu.html?r=${encodeURIComponent(reservation.ref)}`;
+        const nb = Number(reservation.guests) || 1;
+        const message = [
+          `Bonjour ${reservation.name}, votre réservation *${reservation.ref}* chez *${data.resto.name}* pour ${nb} ${nb > 1 ? "personnes" : "personne"} le ${reservation.date} à ${reservation.time} est ${reservation.status === "confirmed" ? "confirmée" : "enregistrée"} !`,
+          `Voici votre suivi et QR code : ${lienRecu}`
+        ].join("\n");
+        return `https://wa.me/${waNum}?text=${encodeURIComponent(message)}`;
+      }
+
+      function afficherQrCodeDans(conteneurId, urlRecu, refCode) {
+        const boite = document.getElementById(conteneurId);
+        if (!boite) return;
+        boite.innerHTML = "";
+        try {
+          if (typeof window.QRCode === "function") {
+            new window.QRCode(boite, {
+              text: urlRecu,
+              width: 138,
+              height: 138,
+              colorDark: "#241310",
+              colorLight: "#ffffff",
+              correctLevel: window.QRCode.CorrectLevel.M
+            });
+            return;
+          }
+        } catch {
+          // Fallback texte ci-dessous
+        }
+        boite.innerHTML = `<strong class="tabular-nums" style="color:var(--rouge-fonce); word-break:break-all;">${echapperHtml(refCode)}</strong>`;
+      }
+
+      /* --- Rendu Commandes --- */
       function rendreListeCommandes(commandes) {
         const conteneur = document.getElementById("liste-commandes");
         if (!commandes || commandes.length === 0) {
@@ -260,7 +525,7 @@
                 ? `<button type="button" class="btn-relief btn-primaire btn-petit" data-staff-set="paid" data-ref="${echapperHtml(c.ref)}">Paiement reçu</button>
                    <button type="button" class="btn-relief btn-secondaire btn-petit" data-staff-set="refused" data-ref="${echapperHtml(c.ref)}">Refuser</button>`
                 : c.status === "paid"
-                ? `<a class="btn-relief btn-sombre btn-petit" href="${echapperHtml(construireLienRecuWhatsApp(c))}" target="_blank" rel="noopener noreferrer">Envoyer le reçu</a>`
+                ? `<a class="btn-relief btn-sombre btn-petit" href="${echapperHtml(construireLienRecuWhatsAppCommande(c))}" target="_blank" rel="noopener noreferrer">Envoyer le reçu</a>`
                 : "";
 
             return `
@@ -290,35 +555,108 @@
           .join("");
       }
 
-      async function chargerCommandes(estConnexionInitiale = false) {
+      /* --- Rendu Réservations --- */
+      function rendreListeReservations(reservations) {
+        const conteneur = document.getElementById("liste-reservations");
+        if (!reservations || reservations.length === 0) {
+          conteneur.innerHTML = `<div class="carte-relief"><p class="texte-intro">Aucune réservation enregistrée pour le moment.</p></div>`;
+          return;
+        }
+
+        conteneur.innerHTML = reservations
+          .map((r) => {
+            let libStatut = "En attente";
+            let clsStatut = "badge-statut";
+            if (r.status === "confirmed") {
+              libStatut = "Confirmée";
+              clsStatut = "badge-statut badge-statut--confirmed";
+            } else if (r.status === "declined") {
+              libStatut = "Refusée";
+              clsStatut = "badge-statut badge-statut--refused";
+            }
+
+            const nb = Number(r.guests) || 1;
+            const actions =
+              r.status === "pending"
+                ? `<button type="button" class="btn-relief btn-primaire btn-petit" data-res-set="confirmed" data-ref="${echapperHtml(r.ref)}">Confirmer</button>
+                   <button type="button" class="btn-relief btn-secondaire btn-petit" data-res-set="declined" data-ref="${echapperHtml(r.ref)}">Refuser</button>`
+                : r.status === "confirmed"
+                ? `<a class="btn-relief btn-sombre btn-petit" href="${echapperHtml(construireLienRecuWhatsAppReservation(r))}" target="_blank" rel="noopener noreferrer">Envoyer la confirmation</a>`
+                : "";
+
+            return `
+              <article class="carte-relief">
+                <div class="staff-commande-entete">
+                  <div>
+                    <strong class="recu-reference tabular-nums" style="font-size: 1.25rem;">${echapperHtml(r.ref)}</strong>
+                    <div style="font-size: 0.88rem; color: var(--encre-douce); font-weight: 700;">
+                      Reçue le ${echapperHtml(formaterHeureBrazzaville(r.createdAt))} (Brazzaville)
+                    </div>
+                  </div>
+                  <span class="${clsStatut}">${echapperHtml(libStatut)}</span>
+                </div>
+
+                <div style="display: grid; gap: 6px; font-size: 0.95rem;">
+                  <div><strong>Client :</strong> ${echapperHtml(r.name)} · <span class="tabular-nums">${echapperHtml(r.phone || "")}</span></div>
+                  <div><strong>Créneau :</strong> <span class="tabular-nums">${echapperHtml(r.date)}</span> à <strong class="tabular-nums">${echapperHtml(r.time)}</strong></div>
+                  <div><strong>Convives :</strong> ${nb} ${nb > 1 ? "personnes" : "personne"}</div>
+                  ${r.note ? `<div><strong>Note :</strong> ${echapperHtml(r.note)}</div>` : ""}
+                </div>
+
+                ${actions ? `<div class="staff-actions">${actions}</div>` : ""}
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      async function chargerDonneesEquipe(estConnexionInitiale = false) {
         const pin = obtenirPin();
         if (!pin) {
           deconnecter("");
           return false;
         }
         try {
-          const res = await fetch("/api/staff/list", {
-            headers: { "x-pin": pin },
-            cache: "no-store"
-          });
-          if (res.status === 401) {
-            deconnecter(estConnexionInitiale ? "Code PIN invalide ou STAFF_PIN non configuré sur le serveur." : "Session expirée ou PIN invalide.");
+          const [resOrders, resReservations] = await Promise.all([
+            fetch("/api/staff/list", { headers: { "x-pin": pin }, cache: "no-store" }),
+            fetch("/api/staff/reservations", { headers: { "x-pin": pin }, cache: "no-store" })
+          ]);
+
+          if (resOrders.status === 401 || resReservations.status === 401) {
+            const errBody = await resOrders.json().catch(() => ({}));
+            deconnecter(
+              estConnexionInitiale
+                ? (errBody.error || "Code PIN invalide ou STAFF_PIN non configuré sur le serveur.")
+                : "Session expirée ou PIN invalide."
+            );
             return false;
           }
-          const json = await res.json();
-          if (!res.ok) throw new Error(json.error || "Erreur serveur");
+
+          if (resOrders.status === 404 || resReservations.status === 404) {
+            if (estConnexionInitiale && errPin) {
+              errPin.textContent = "L'API serveur (/api) est introuvable sur cet hébergement.";
+            }
+            return false;
+          }
+
+          const jsonOrders = await resOrders.json();
+          const jsonRes = await resReservations.json();
+          if (!resOrders.ok) throw new Error(jsonOrders.error || "Erreur commandes");
+          if (!resReservations.ok) throw new Error(jsonRes.error || "Erreur réservations");
+
           entrerEspaceEquipe();
-          rendreListeCommandes(json.orders || []);
+          rendreListeCommandes(jsonOrders.orders || []);
+          rendreListeReservations(jsonRes.reservations || []);
           return true;
-        } catch {
+        } catch (err) {
           if (estConnexionInitiale && errPin) {
-            errPin.textContent = "Impossible de joindre l'API (/api/staff/list).";
+            errPin.textContent = (err && err.message) || "Impossible de joindre l'API de l'espace équipe.";
           }
           return false;
         }
       }
 
-      async function changerStatut(ref, status) {
+      async function changerStatutCommande(ref, status) {
         const pin = obtenirPin();
         if (!pin) return;
         try {
@@ -331,19 +669,210 @@
             deconnecter("Code PIN invalide.");
             return;
           }
-          if (res.ok) {
-            await chargerCommandes();
-          }
+          if (res.ok) await chargerDonneesEquipe();
         } catch {
           // Ignorer erreur transitoire
         }
       }
 
-      /* --- Scanner QR --- */
+      async function changerStatutReservation(ref, status) {
+        const pin = obtenirPin();
+        if (!pin) return;
+        try {
+          const res = await fetch("/api/staff/reservations/set", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-pin": pin },
+            body: JSON.stringify({ ref, status })
+          });
+          if (res.status === 401) {
+            deconnecter("Code PIN invalide.");
+            return;
+          }
+          if (res.ok) await chargerDonneesEquipe();
+        } catch {
+          // Ignorer erreur transitoire
+        }
+      }
+
+      /* --- Saisie manuelle --- */
+      function rendrePlatsSaisieManuelle() {
+        const listeEl = document.getElementById("manual-plats-liste");
+        if (!listeEl) return;
+
+        let sousTotal = 0;
+        listeEl.innerHTML = data.menu
+          .map(([id, category, name, price, emoji]) => {
+            const qte = quantitesManuelles.get(id) || 0;
+            sousTotal += Number(price) * qte;
+            return `
+              <div class="saisie-plat-ligne">
+                <div class="saisie-plat-info">
+                  <strong>${echapperHtml(emoji)} ${echapperHtml(name)}</strong>
+                  <span>${echapperHtml(category)} · ${formaterPrix(price)}</span>
+                </div>
+                <div class="controles-quantite">
+                  <button type="button" class="btn-qte btn-qte--neutre btn-qte--compact" data-manual-moins="${echapperHtml(id)}" aria-label="Retirer ${echapperHtml(name)}">−</button>
+                  <span class="valeur-qte tabular-nums">${qte}</span>
+                  <button type="button" class="btn-qte btn-qte--compact" data-manual-plus="${echapperHtml(id)}" aria-label="Ajouter ${echapperHtml(name)}">+</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        const mode =
+          document.querySelector('input[name="manual-mode"]:checked')?.value || "Livraison";
+        const estLivraison = mode === "Livraison";
+        const frais = estLivraison ? Number(data.resto.delivery) || 0 : 0;
+
+        document.getElementById("groupe-manual-adresse").hidden = !estLivraison;
+        document.getElementById("manual-ligne-livraison").style.display = estLivraison
+          ? "flex"
+          : "none";
+        document.getElementById("manual-sous-total").textContent = formaterPrix(sousTotal);
+        document.getElementById("manual-frais-livraison").textContent = formaterPrix(frais);
+        document.getElementById("manual-total").textContent = formaterPrix(sousTotal + frais);
+      }
+
+      function basculerTypeSaisie() {
+        const type =
+          document.querySelector('input[name="manual-type"]:checked')?.value || "order";
+        document.getElementById("bloc-manual-order").hidden = type !== "order";
+        document.getElementById("bloc-manual-reservation").hidden = type !== "reservation";
+      }
+
+      function reinitialiserSaisieManuelle() {
+        document.getElementById("manual-raw-msg").value = "";
+        document.getElementById("info-analyse").textContent = "";
+        document.getElementById("err-manual").textContent = "";
+        document.getElementById("manual-nom").value = "";
+        document.getElementById("manual-tel").value = "";
+        document.getElementById("manual-adresse").value = "";
+        document.getElementById("manual-note").value = "";
+        document.getElementById("manual-date").value = formaterDateIsoBrazzaville();
+        document.getElementById("manual-heure").value = "19:00";
+        document.getElementById("manual-personnes").value = "2";
+        document.getElementById("manual-resultat-zone").hidden = true;
+        document.getElementById("manual-resultat-zone").innerHTML = "";
+        quantitesManuelles.clear();
+        rendrePlatsSaisieManuelle();
+      }
+
+      /* Analyse simple d'un message WhatsApp collé pour pré-remplir le formulaire */
+      function analyserMessageWhatsApp() {
+        const brut = document.getElementById("manual-raw-msg").value.trim();
+        const infoEl = document.getElementById("info-analyse");
+        if (!brut) {
+          infoEl.textContent = "Collez d'abord un message WhatsApp ci-dessus.";
+          return;
+        }
+
+        const norm = normaliserTexte(brut);
+        let champsDetectes = 0;
+
+        // Détection du type
+        const estRes = /reserv|table|convive|personne/.test(norm);
+        const radioType = document.querySelector(
+          `input[name="manual-type"][value="${estRes ? "reservation" : "order"}"]`
+        );
+        if (radioType) {
+          radioType.checked = true;
+          basculerTypeSaisie();
+        }
+
+        // Téléphone (Congo +242 ou 9 chiffres locaux)
+        const telMatch = brut.match(/(?:\+?242[\s-]?)?0[456](?:[\s-]?\d){7}/);
+        if (telMatch) {
+          document.getElementById("manual-tel").value = telMatch[0].replace(/-/g, " ").trim();
+          champsDetectes++;
+        }
+
+        // Nom (si format "Nom : ..." ou "je suis ...")
+        const nomMatch =
+          brut.match(/(?:nom|client)\s*[:\-]\s*([^\n,()]+)/i) ||
+          brut.match(/je\s+(?:suis|m'appelle)\s+([A-Za-zÀ-ÖØ-öø-ÿ' -]{2,40})/i);
+        if (nomMatch && nomMatch[1]) {
+          document.getElementById("manual-nom").value = nomMatch[1].trim();
+          champsDetectes++;
+        }
+
+        // Date (YYYY-MM-DD ou DD/MM/YYYY)
+        const dateIso = brut.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+        const dateFr = brut.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/);
+        if (dateIso) {
+          document.getElementById("manual-date").value = dateIso[1];
+          champsDetectes++;
+        } else if (dateFr) {
+          const annee = dateFr[3] || String(new Date().getFullYear());
+          document.getElementById("manual-date").value = `${annee}-${dateFr[2].padStart(2, "0")}-${dateFr[1].padStart(2, "0")}`;
+          champsDetectes++;
+        }
+
+        // Heure (19:30 ou 19h30 ou 19h)
+        const heureMatch = norm.match(/\b([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)?\b/);
+        if (heureMatch) {
+          const hh = String(heureMatch[1]).padStart(2, "0");
+          const mm = heureMatch[2] ? String(heureMatch[2]).padStart(2, "0") : "00";
+          document.getElementById("manual-heure").value = `${hh}:${mm}`;
+          champsDetectes++;
+        }
+
+        // Nombre de personnes
+        const persMatch = norm.match(/\b(1[0-2]|[1-9])\s*(?:personnes?|pers|convives?|places?)\b/);
+        if (persMatch) {
+          document.getElementById("manual-personnes").value = persMatch[1];
+          champsDetectes++;
+        }
+
+        // Mode & paiement
+        if (/emporter/.test(norm)) {
+          document.querySelector('input[name="manual-mode"][value="À emporter"]').checked = true;
+        } else if (/sur place/.test(norm)) {
+          document.querySelector('input[name="manual-mode"][value="Sur place"]').checked = true;
+        } else if (/livraison|livrer/.test(norm)) {
+          document.querySelector('input[name="manual-mode"][value="Livraison"]').checked = true;
+        }
+
+        if (/momo|mtn/.test(norm)) {
+          document.querySelector('input[name="manual-pay"][value="MTN MoMo"]').checked = true;
+        } else if (/airtel/.test(norm)) {
+          document.querySelector('input[name="manual-pay"][value="Airtel Money"]').checked = true;
+        } else if (/espece|cash/.test(norm)) {
+          document.querySelector('input[name="manual-pay"][value="Espèces"]').checked = true;
+        }
+
+        const adrMatch = brut.match(/adresse\s*[:\-]\s*([^\n]+)/i);
+        if (adrMatch && adrMatch[1]) {
+          document.getElementById("manual-adresse").value = adrMatch[1].trim();
+          champsDetectes++;
+        }
+
+        // Détection des plats du menu
+        quantitesManuelles.clear();
+        for (const [id, , name] of data.menu) {
+          const nomNorm = normaliserTexte(name);
+          const idx = norm.indexOf(nomNorm);
+          if (idx !== -1) {
+            const avant = norm.slice(Math.max(0, idx - 8), idx);
+            const qMatch = avant.match(/(\d{1,2})\s*[x×]?\s*$/);
+            const qte = qMatch ? Math.min(20, Math.max(1, Number(qMatch[1]))) : 1;
+            quantitesManuelles.set(id, qte);
+            champsDetectes++;
+          }
+        }
+        rendrePlatsSaisieManuelle();
+
+        infoEl.textContent =
+          champsDetectes > 0
+            ? `${champsDetectes} information(s) détectée(s). Vérifiez et complétez les champs avant de créer le reçu.`
+            : "Aucune donnée précise détectée automatiquement — remplissez simplement les champs manuellement.";
+      }
+
+      /* --- Scanner QR (GUS- et RES-) --- */
       function extraireReference(texteScanne) {
-        const brut = String(texteScanne || "").trim();
-        const match = brut.toUpperCase().match(/GUS-[A-HJ-NP-Z2-9]{6}/);
-        return match ? match[0] : brut.toUpperCase();
+        const brut = String(texteScanne || "").trim().toUpperCase();
+        const match = brut.match(/(GUS|RES)-[A-HJ-NP-Z2-9]{6}/);
+        return match ? match[0] : brut;
       }
 
       async function verifierRecu(refBrute) {
@@ -351,8 +880,23 @@
         const resultatEl = document.getElementById("resultat-scanner");
         if (!ref) return;
 
+        const estRes = ref.startsWith("RES-");
+        const estCmd = ref.startsWith("GUS-");
+        if (!estRes && !estCmd) {
+          resultatEl.innerHTML = `
+            <div class="verdict-scanner verdict-scanner--alerte">
+              <div class="verdict-titre">REÇU INCONNU</div>
+              <p style="margin-bottom: 0;">Format non reconnu pour « ${echapperHtml(ref)} » (attendu : GUS- ou RES-).</p>
+            </div>`;
+          return;
+        }
+
+        const endpoint = estRes
+          ? `/api/reservations/${encodeURIComponent(ref)}`
+          : `/api/orders/${encodeURIComponent(ref)}`;
+
         try {
-          const res = await fetch(`/api/orders/${encodeURIComponent(ref)}`, {
+          const res = await fetch(endpoint, {
             headers: { "x-pin": obtenirPin() },
             cache: "no-store"
           });
@@ -360,28 +904,52 @@
             resultatEl.innerHTML = `
               <div class="verdict-scanner verdict-scanner--alerte">
                 <div class="verdict-titre">REÇU INCONNU</div>
-                <p style="margin-bottom: 0;">Aucune commande trouvée pour « ${echapperHtml(ref)} ».</p>
+                <p style="margin-bottom: 0;">Aucune fiche trouvée pour « ${echapperHtml(ref)} ».</p>
               </div>`;
             return;
           }
-          const c = await res.json();
-          if (c.status === "paid") {
-            const platsHtml = (c.items || []).map((i) => `${Number(i.qty)}× ${echapperHtml(i.name)}`).join(", ");
-            resultatEl.innerHTML = `
-              <div class="verdict-scanner verdict-scanner--valide">
-                <div class="verdict-titre">REÇU VALIDE, PAYÉ</div>
-                <p style="font-weight: 800; margin-bottom: 8px;" class="tabular-nums">${echapperHtml(c.ref)} · ${formaterPrix(c.total)}</p>
-                <p style="margin-bottom: 4px;">${echapperHtml(c.name)} (${echapperHtml(c.phone || "")}) — ${echapperHtml(c.mode)}</p>
-                <p style="margin-bottom: 0; font-size: 0.92rem;">${platsHtml}</p>
-              </div>`;
+          const fiche = await res.json();
+
+          if (estRes) {
+            const nb = Number(fiche.guests) || 1;
+            if (fiche.status === "confirmed") {
+              resultatEl.innerHTML = `
+                <div class="verdict-scanner verdict-scanner--valide">
+                  <div class="verdict-titre">RÉSERVATION CONFIRMÉE</div>
+                  <p style="font-weight: 800; margin-bottom: 8px;" class="tabular-nums">${echapperHtml(fiche.ref)} · ${echapperHtml(fiche.date)} à ${echapperHtml(fiche.time)}</p>
+                  <p style="margin-bottom: 4px;">${echapperHtml(fiche.name)} (${echapperHtml(fiche.phone || "")}) — ${nb} ${nb > 1 ? "personnes" : "personne"}</p>
+                  ${fiche.note ? `<p style="margin-bottom: 0; font-size: 0.92rem;">Note : ${echapperHtml(fiche.note)}</p>` : ""}
+                </div>`;
+            } else {
+              const detail = fiche.status === "declined" ? "Réservation refusée" : "En attente de confirmation";
+              resultatEl.innerHTML = `
+                <div class="verdict-scanner verdict-scanner--alerte">
+                  <div class="verdict-titre">${fiche.status === "declined" ? "RÉSERVATION REFUSÉE" : "NON CONFIRMÉE"}</div>
+                  <p style="font-weight: 800; margin-bottom: 6px;" class="tabular-nums">${echapperHtml(fiche.ref)} · ${echapperHtml(detail)}</p>
+                  <p style="margin-bottom: 0;">${echapperHtml(fiche.name)} · ${echapperHtml(fiche.date)} à ${echapperHtml(fiche.time)} (${nb} ${nb > 1 ? "personnes" : "personne"})</p>
+                </div>`;
+            }
           } else {
-            const detail = c.status === "refused" ? "Commande refusée" : "En attente de confirmation";
-            resultatEl.innerHTML = `
-              <div class="verdict-scanner verdict-scanner--alerte">
-                <div class="verdict-titre">NON PAYÉ</div>
-                <p style="font-weight: 800; margin-bottom: 6px;" class="tabular-nums">${echapperHtml(c.ref)} · ${echapperHtml(detail)}</p>
-                <p style="margin-bottom: 0;">${echapperHtml(c.name)} · ${formaterPrix(c.total)} (${echapperHtml(c.pay)})</p>
-              </div>`;
+            if (fiche.status === "paid") {
+              const platsHtml = (fiche.items || [])
+                .map((i) => `${Number(i.qty)}× ${echapperHtml(i.name)}`)
+                .join(", ");
+              resultatEl.innerHTML = `
+                <div class="verdict-scanner verdict-scanner--valide">
+                  <div class="verdict-titre">REÇU VALIDE, PAYÉ</div>
+                  <p style="font-weight: 800; margin-bottom: 8px;" class="tabular-nums">${echapperHtml(fiche.ref)} · ${formaterPrix(fiche.total)}</p>
+                  <p style="margin-bottom: 4px;">${echapperHtml(fiche.name)} (${echapperHtml(fiche.phone || "")}) — ${echapperHtml(fiche.mode)}</p>
+                  <p style="margin-bottom: 0; font-size: 0.92rem;">${platsHtml}</p>
+                </div>`;
+            } else {
+              const detail = fiche.status === "refused" ? "Commande refusée" : "En attente de confirmation";
+              resultatEl.innerHTML = `
+                <div class="verdict-scanner verdict-scanner--alerte">
+                  <div class="verdict-titre">NON PAYÉ</div>
+                  <p style="font-weight: 800; margin-bottom: 6px;" class="tabular-nums">${echapperHtml(fiche.ref)} · ${echapperHtml(detail)}</p>
+                  <p style="margin-bottom: 0;">${echapperHtml(fiche.name)} · ${formaterPrix(fiche.total)} (${echapperHtml(fiche.pay)})</p>
+                </div>`;
+            }
           }
         } catch {
           resultatEl.innerHTML = `
@@ -458,6 +1026,9 @@
       }
 
       /* --- Événements --- */
+      document.getElementById("manual-date").value = formaterDateIsoBrazzaville();
+      rendrePlatsSaisieManuelle();
+
       document.getElementById("form-pin").addEventListener("submit", async (e) => {
         e.preventDefault();
         const pin = document.getElementById("input-pin").value.trim();
@@ -466,16 +1037,22 @@
           return;
         }
         enregistrerPin(pin);
-        await chargerCommandes(true);
+        await chargerDonneesEquipe(true);
       });
 
       btnDeconnexion.addEventListener("click", () => deconnecter(""));
-      document.getElementById("btn-actualiser").addEventListener("click", () => chargerCommandes());
+      document.getElementById("btn-actualiser").addEventListener("click", () => chargerDonneesEquipe());
 
       document.getElementById("liste-commandes").addEventListener("click", (e) => {
         const btn = e.target.closest("[data-staff-set][data-ref]");
         if (!btn) return;
-        changerStatut(btn.getAttribute("data-ref"), btn.getAttribute("data-staff-set"));
+        changerStatutCommande(btn.getAttribute("data-ref"), btn.getAttribute("data-staff-set"));
+      });
+
+      document.getElementById("liste-reservations").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-res-set][data-ref]");
+        if (!btn) return;
+        changerStatutReservation(btn.getAttribute("data-ref"), btn.getAttribute("data-res-set"));
       });
 
       document.querySelectorAll("[data-staff-tab]").forEach((btn) => {
@@ -487,9 +1064,134 @@
             b.setAttribute("aria-selected", String(actif));
           });
           document.getElementById("tab-commandes").hidden = tab !== "commandes";
+          document.getElementById("tab-reservations").hidden = tab !== "reservations";
+          document.getElementById("tab-saisie").hidden = tab !== "saisie";
           document.getElementById("tab-scanner").hidden = tab !== "scanner";
           if (tab !== "scanner") arreterCamera();
         });
+      });
+
+      document.getElementById("form-saisie-manuelle").addEventListener("change", (e) => {
+        if (e.target && e.target.name === "manual-type") basculerTypeSaisie();
+        if (e.target && e.target.name === "manual-mode") rendrePlatsSaisieManuelle();
+      });
+
+      document.getElementById("manual-plats-liste").addEventListener("click", (e) => {
+        const plus = e.target.closest("[data-manual-plus]");
+        if (plus) {
+          const id = plus.getAttribute("data-manual-plus");
+          quantitesManuelles.set(id, Math.min(20, (quantitesManuelles.get(id) || 0) + 1));
+          rendrePlatsSaisieManuelle();
+          return;
+        }
+        const moins = e.target.closest("[data-manual-moins]");
+        if (moins) {
+          const id = moins.getAttribute("data-manual-moins");
+          const next = (quantitesManuelles.get(id) || 0) - 1;
+          if (next > 0) quantitesManuelles.set(id, next);
+          else quantitesManuelles.delete(id);
+          rendrePlatsSaisieManuelle();
+        }
+      });
+
+      document.getElementById("btn-analyser-msg").addEventListener("click", analyserMessageWhatsApp);
+      document.getElementById("btn-vider-saisie").addEventListener("click", reinitialiserSaisieManuelle);
+
+      document.getElementById("form-saisie-manuelle").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById("err-manual");
+        const zoneRes = document.getElementById("manual-resultat-zone");
+        errEl.textContent = "";
+        zoneRes.hidden = true;
+        zoneRes.innerHTML = "";
+
+        const type =
+          document.querySelector('input[name="manual-type"]:checked')?.value || "order";
+        const name = document.getElementById("manual-nom").value.trim();
+        const phone = document.getElementById("manual-tel").value.trim();
+        const note = document.getElementById("manual-note").value.trim();
+
+        let payload;
+        if (type === "order") {
+          const mode =
+            document.querySelector('input[name="manual-mode"]:checked')?.value || "Livraison";
+          const address = document.getElementById("manual-adresse").value.trim();
+          const pay =
+            document.querySelector('input[name="manual-pay"]:checked')?.value || "Espèces";
+          const status =
+            document.querySelector('input[name="manual-order-status"]:checked')?.value || "pending";
+          const items = Array.from(quantitesManuelles.entries()).map(([id, qty]) => ({ id, qty }));
+
+          if (items.length === 0) {
+            errEl.textContent = "Ajoutez au moins un plat à la commande.";
+            return;
+          }
+          payload = { type: "order", name, phone, mode, address, pay, note, status, items };
+        } else {
+          const date = document.getElementById("manual-date").value;
+          const time = document.getElementById("manual-heure").value;
+          const guests = Number(document.getElementById("manual-personnes").value);
+          const status =
+            document.querySelector('input[name="manual-res-status"]:checked')?.value || "pending";
+          payload = { type: "reservation", name, phone, date, time, guests, note, status };
+        }
+
+        const btn = document.getElementById("btn-creer-recu");
+        const texteInit = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Création en cours...";
+
+        try {
+          const res = await fetch("/api/staff/manual", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-pin": obtenirPin() },
+            body: JSON.stringify(payload)
+          });
+          if (res.status === 401) {
+            deconnecter("Session expirée ou PIN invalide.");
+            return;
+          }
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.ref) {
+            throw new Error(json.error || "Impossible de créer le reçu.");
+          }
+
+          const record = json.record || json.order || json.reservation;
+          const urlRecu = `${window.location.origin}/recu.html?r=${encodeURIComponent(json.ref)}`;
+          const waUrl =
+            type === "order"
+              ? construireLienRecuWhatsAppCommande(record)
+              : construireLienRecuWhatsAppReservation(record);
+
+          zoneRes.innerHTML = `
+            <div class="manual-resultat">
+              <div>
+                <p class="surtitre">Reçu créé avec succès</p>
+                <div class="recu-reference tabular-nums" style="margin-bottom: 6px;">${echapperHtml(json.ref)}</div>
+                <p style="margin-bottom: 12px; font-weight: 700;">
+                  ${echapperHtml(record.name)} · ${
+                    type === "order"
+                      ? `${formaterPrix(record.total)} (${echapperHtml(record.pay)})`
+                      : `${echapperHtml(record.date)} à ${echapperHtml(record.time)} (${Number(record.guests)} pers.)`
+                  }
+                </p>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                  <a class="btn-relief btn-sombre btn-petit" href="${echapperHtml(waUrl)}" target="_blank" rel="noopener noreferrer">Envoyer sur WhatsApp</a>
+                  <a class="btn-relief btn-secondaire btn-petit" href="recu.html?r=${encodeURIComponent(json.ref)}" target="_blank" rel="noopener noreferrer">Ouvrir le reçu</a>
+                </div>
+              </div>
+              <div class="qr-conteneur" id="qr-manual-result" style="margin-inline: auto;"></div>
+            </div>
+          `;
+          zoneRes.hidden = false;
+          afficherQrCodeDans("qr-manual-result", urlRecu, json.ref);
+          await chargerDonneesEquipe();
+        } catch (err) {
+          errEl.textContent = err.message || "Erreur lors de la création du reçu.";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = texteInit;
+        }
       });
 
       document.getElementById("btn-demarrer-cam").addEventListener("click", demarrerCamera);
@@ -497,12 +1199,11 @@
 
       document.getElementById("form-verif-manuelle").addEventListener("submit", (e) => {
         e.preventDefault();
-        const val = document.getElementById("input-ref-manuel").value;
-        verifierRecu(val);
+        verifierRecu(document.getElementById("input-ref-manuel").value);
       });
 
       if (obtenirPin()) {
-        chargerCommandes(false);
+        chargerDonneesEquipe(false);
       }
     </script>
   </body>

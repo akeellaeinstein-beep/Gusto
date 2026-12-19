@@ -25,6 +25,14 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Nunito:wght@500;600;700;800&display=swap"
     />
     <link rel="stylesheet" href="style.css" />
+    <script>
+      try {
+        var p = JSON.parse(localStorage.getItem("chez_gusto_prefs_v1") || "{}");
+        if (p && (p.theme === "emeraude" || p.theme === "sombre")) {
+          document.documentElement.setAttribute("data-theme", p.theme);
+        }
+      } catch (e) {}
+    </script>
     <script type="module" src="app.js"></script>
   </head>
   <body>
@@ -40,8 +48,22 @@
           <span id="header-nom">Chez Gusto</span>
         </a>
 
-        <div class="statut-horaire" id="statut-direct" role="status" aria-live="polite">
-          <span id="statut-direct-texte">Heure de Brazzaville (UTC+1)</span>
+        <div class="entete-droite">
+          <div class="statut-horaire" id="statut-direct" role="status" aria-live="polite">
+            <span id="statut-direct-texte">Heure de Brazzaville (UTC+1)</span>
+          </div>
+          <a
+            class="btn-icone-header"
+            href="#parametres"
+            data-nav="parametres"
+            aria-label="Paramètres"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+            </svg>
+            <span class="libelle-param">Paramètres</span>
+          </a>
         </div>
       </div>
     </header>
@@ -243,24 +265,48 @@
               <textarea class="champ-saisie" id="res-note" placeholder="Anniversaire, table calme, terrasse..."></textarea>
             </div>
 
-            <button type="submit" class="btn-relief btn-primaire btn-plein">
-              <span>Confirmer la réservation sur WhatsApp</span>
+            <span class="message-erreur" id="err-res-serveur" aria-live="polite"></span>
+
+            <button type="submit" class="btn-relief btn-primaire btn-plein" id="btn-valider-reservation">
+              <span>Envoyer ma demande de réservation</span>
             </button>
           </form>
 
-          <aside class="carte-relief carte-relief--blush" id="res-confirmation" hidden>
-            <p class="surtitre">Demande préparée</p>
-            <h2>Référence : <span class="tabular-nums" id="res-ref-valeur"></span></h2>
-            <p class="texte-intro" style="margin-bottom: 16px;" id="res-recap-texte"></p>
-            <a
-              class="btn-relief btn-primaire btn-plein"
-              id="res-lien-wa"
-              href="#"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>Ouvrir WhatsApp</span>
-            </a>
+          <aside class="carte-relief carte-relief--blush">
+            <p class="surtitre">Suivi en direct</p>
+            <h2>Comment ça marche ?</h2>
+            <p class="texte-intro" style="margin-bottom: 8px;">
+              Votre demande est enregistrée immédiatement sur le site avec une référence unique <strong>RES-XXXXXX</strong>.
+            </p>
+            <div class="etapes-liste">
+              <div class="etape-item">
+                <span class="etape-num">1</span>
+                <div>
+                  <strong>Envoi de la demande</strong>
+                  <p style="margin: 2px 0 0; font-size: 0.9rem; color: var(--encre-douce);">
+                    Vous êtes redirigé vers votre page de suivi en direct.
+                  </p>
+                </div>
+              </div>
+              <div class="etape-item">
+                <span class="etape-num">2</span>
+                <div>
+                  <strong>Validation par l'équipe</strong>
+                  <p style="margin: 2px 0 0; font-size: 0.9rem; color: var(--encre-douce);">
+                    Notre équipe confirme votre table (vous pouvez aussi envoyer un rappel sur WhatsApp).
+                  </p>
+                </div>
+              </div>
+              <div class="etape-item">
+                <span class="etape-num">3</span>
+                <div>
+                  <strong>QR code officiel</strong>
+                  <p style="margin: 2px 0 0; font-size: 0.9rem; color: var(--encre-douce);">
+                    Dès confirmation, votre QR code unique apparaît sur le reçu.
+                  </p>
+                </div>
+              </div>
+            </div>
           </aside>
         </div>
       </section>
@@ -443,6 +489,112 @@
           </article>
         </div>
       </section>
+
+      <!-- ==================== VUE 6 : PARAMÈTRES & ACCÈS STAFF ==================== -->
+      <section class="page-vue" data-vue="parametres" hidden aria-labelledby="titre-parametres">
+        <div class="entete-section">
+          <p class="surtitre">Préférences du site</p>
+          <h1 class="titre-section" id="titre-parametres">Paramètres</h1>
+          <p class="texte-intro">
+            Personnalisez l'apparence, les notifications et le son. L'accès réservé au personnel se trouve également ici.
+          </p>
+        </div>
+
+        <div class="grille-2">
+          <!-- Préférences client -->
+          <div class="carte-relief parametres-pile">
+            <div>
+              <h2 style="margin-bottom: 4px;">Thème d'affichage</h2>
+              <p class="texte-intro" style="font-size: 0.92rem;">
+                Votre choix est enregistré automatiquement sur cet appareil.
+              </p>
+              <div class="theme-choix-grille" role="group" aria-label="Choix du thème">
+                <button type="button" class="theme-carte" data-theme-choix="tomate">
+                  <span class="theme-pastille" style="background: #b52a19;" aria-hidden="true"></span>
+                  <span>Tomate</span>
+                </button>
+                <button type="button" class="theme-carte" data-theme-choix="emeraude">
+                  <span class="theme-pastille" style="background: #186b46;" aria-hidden="true"></span>
+                  <span>Forêt</span>
+                </button>
+                <button type="button" class="theme-carte" data-theme-choix="sombre">
+                  <span class="theme-pastille" style="background: #221b18;" aria-hidden="true"></span>
+                  <span>Sombre</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div class="param-ligne">
+                <div>
+                  <h3>Notifications</h3>
+                  <p>Afficher les messages d'alerte lors des ajouts et validations.</p>
+                </div>
+                <label class="switch-relief" aria-label="Activer les notifications">
+                  <input type="checkbox" id="param-notifications" checked />
+                  <span class="switch-piste"></span>
+                </label>
+              </div>
+
+              <div class="param-ligne">
+                <div>
+                  <h3>Effets sonores</h3>
+                  <p>Émettre un léger son discret à l'ajout d'un plat ou lors d'une confirmation.</p>
+                </div>
+                <label class="switch-relief" aria-label="Activer les effets sonores">
+                  <input type="checkbox" id="param-son" checked />
+                  <span class="switch-piste"></span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-reset-params">
+                Réinitialiser les préférences
+              </button>
+            </div>
+          </div>
+
+          <!-- Accès équipe (Staff) protégé par mot de passe -->
+          <div class="carte-relief carte-relief--blush">
+            <p class="surtitre">Zone réservée au personnel</p>
+            <h2>Espace équipe (Staff)</h2>
+            <p class="texte-intro" style="margin-bottom: 18px; font-size: 0.94rem;">
+              Entrez le mot de passe secret du personnel pour gérer les commandes, les réservations, la saisie manuelle et le scanner QR.
+            </p>
+
+            <div id="staff-deverrouille" hidden style="display: grid; gap: 12px;">
+              <p style="margin-bottom: 4px; font-weight: 800; color: var(--rouge-fonce);">
+                Session équipe active sur cet onglet.
+              </p>
+              <a class="btn-relief btn-primaire btn-plein" href="staff.html">
+                Ouvrir l'espace équipe
+              </a>
+              <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-verrouiller-staff">
+                Verrouiller la session
+              </button>
+            </div>
+
+            <form class="formulaire-pile" id="form-param-staff" novalidate>
+              <div class="champ-groupe">
+                <label class="champ-label" for="param-staff-pin">Mot de passe personnel</label>
+                <input
+                  class="champ-saisie"
+                  type="password"
+                  id="param-staff-pin"
+                  autocomplete="current-password"
+                  placeholder="Entrez le mot de passe équipe"
+                  required
+                />
+                <span class="message-erreur" id="err-param-staff" aria-live="polite"></span>
+              </div>
+              <button type="submit" class="btn-relief btn-sombre btn-plein" id="btn-ouvrir-staff">
+                Accéder à l'espace équipe
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Barre de navigation fixe en bas de l'écran -->
@@ -476,11 +628,12 @@
           <span>Commander</span>
           <span class="nav-badge tabular-nums" id="nav-badge-panier">0</span>
         </a>
-        <a class="nav-btn" href="#contact" data-nav="contact">
+        <a class="nav-btn" href="#contact" data-nav="contact" aria-label="Nous contacter">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
             <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9z" />
           </svg>
-          <span>Nous contacter</span>
+          <span class="nav-label nav-label--court">Contact</span>
+          <span class="nav-label nav-label--long">Nous contacter</span>
         </a>
       </div>
     </nav>

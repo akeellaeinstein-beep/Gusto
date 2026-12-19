@@ -8,13 +8,17 @@
 import data from "./data.mjs";
 
 const CLE_PANIER = "chez_gusto_panier_v2";
-const ALPHABET_REF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const CLE_PREFS = "chez_gusto_prefs_v1";
+const CLE_SESSION_PIN = "chez_gusto_staff_pin";
 const CATEGORIES = ["Tout", "Entrées", "Plats", "Grillades", "Accompagnements", "Boissons", "Desserts"];
-const VUES_VALIDES = new Set(["accueil", "menu", "reserver", "commander", "contact"]);
+const VUES_VALIDES = new Set(["accueil", "menu", "reserver", "commander", "contact", "parametres"]);
+const THEMES_VALIDES = new Set(["tomate", "emeraude", "sombre"]);
 
 let panierMemoire = [];
+let prefsMemoire = { theme: "tomate", notifications: true, sound: true };
 let categorieActive = "Tout";
 let timerToast = null;
+let contexteAudio = null;
 
 /* --------------------------------------------------------------------------
  * 1. UTILITAIRES : FORMATAGE, SÉCURITÉ & PANIER LOCALSTORAGE
@@ -49,19 +53,84 @@ function formaterDateIso(d) {
 
 function validerTelephone(valeur) {
   const nettoye = String(valeur || "").trim();
-  if (nettoye.length < 8 || nettoye.length > 16) return false;
+  if (nettoye.length < 8 || nettoye.length > 20) return false;
   if (!/^[0-9+ ]+$/.test(nettoye)) return false;
   return nettoye.replace(/\D/g, "").length >= 8;
 }
 
-function genererReferenceReservation() {
-  const octets = new Uint8Array(6);
-  crypto.getRandomValues(octets);
-  let code = "";
-  for (let i = 0; i < octets.length; i++) {
-    code += ALPHABET_REF[octets[i] & 31];
+function lirePrefs() {
+  try {
+    const brut = window.localStorage.getItem(CLE_PREFS);
+    if (brut) {
+      const parsed = JSON.parse(brut);
+      if (parsed && typeof parsed === "object") {
+        prefsMemoire = {
+          theme: THEMES_VALIDES.has(parsed.theme) ? parsed.theme : "tomate",
+          notifications: parsed.notifications !== false,
+          sound: parsed.sound !== false
+        };
+      }
+    }
+  } catch {
+    // Fallback en mémoire
   }
-  return "RES-" + code;
+  return { ...prefsMemoire };
+}
+
+function ecrirePrefs(prefs) {
+  prefsMemoire = {
+    theme: THEMES_VALIDES.has(prefs.theme) ? prefs.theme : "tomate",
+    notifications: Boolean(prefs.notifications),
+    sound: Boolean(prefs.sound)
+  };
+  try {
+    window.localStorage.setItem(CLE_PREFS, JSON.stringify(prefsMemoire));
+  } catch {
+    // Fallback en mémoire
+  }
+}
+
+function appliquerTheme(theme) {
+  const valide = THEMES_VALIDES.has(theme) ? theme : "tomate";
+  if (valide === "tomate") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", valide);
+  }
+  document.querySelectorAll("[data-theme-choix]").forEach((btn) => {
+    const actif = btn.getAttribute("data-theme-choix") === valide;
+    btn.classList.toggle("est-actif", actif);
+    btn.setAttribute("aria-pressed", String(actif));
+  });
+}
+
+function jouerSon(type = "ajout") {
+  if (!lirePrefs().sound) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!contexteAudio) contexteAudio = new AudioCtx();
+    if (contexteAudio.state === "suspended") contexteAudio.resume();
+
+    const osc = contexteAudio.createOscillator();
+    const gain = contexteAudio.createGain();
+    osc.type = "sine";
+    const maintenant = contexteAudio.currentTime;
+    const freq = type === "succes" ? 660 : 520;
+    osc.frequency.setValueAtTime(freq, maintenant);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, maintenant + 0.09);
+
+    gain.gain.setValueAtTime(0.001, maintenant);
+    gain.gain.linearRampToValueAtTime(0.06, maintenant + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, maintenant + 0.14);
+
+    osc.connect(gain);
+    gain.connect(contexteAudio.destination);
+    osc.start(maintenant);
+    osc.stop(maintenant + 0.15);
+  } catch {
+    // Ignorer si l'audio est bloqué par le navigateur
+  }
 }
 
 function lirePanier() {
@@ -104,7 +173,8 @@ function actualiserBadgePanier() {
   badge.textContent = String(total);
 }
 
-function afficherToast(texte) {
+function afficherToast(texte, forcer = false) {
+  if (!forcer && !lirePrefs().notifications) return;
   const toast = document.getElementById("toast-panier");
   if (!toast) return;
   toast.textContent = texte;
@@ -122,7 +192,7 @@ function ajouterPlat(platId) {
   const existant = panier.find((p) => p.id === platId);
   if (existant) {
     if (existant.qty >= 20) {
-      afficherToast("Maximum 20 par plat atteint");
+      afficherToast("Maximum 20 par plat atteint", true);
       return;
     }
     existant.qty += 1;
@@ -130,6 +200,7 @@ function ajouterPlat(platId) {
     panier.push({ id: platId, qty: 1 });
   }
   ecrirePanier(panier);
+  jouerSon("ajout");
   afficherToast(`${plat.name} ajouté au panier`);
   rendreVedettes();
   rendreMenu();
@@ -346,7 +417,7 @@ function initialiserFormulaireCommande() {
       setErr(
         "cmd-tel",
         "err-cmd-tel",
-        "Téléphone invalide : 8 à 16 caractères parmi chiffres, + et espaces."
+        "Téléphone invalide : 8 à 20 caractères parmi chiffres, + et espaces."
       );
       invalide = invalide || document.getElementById("cmd-tel");
     } else {
@@ -421,28 +492,31 @@ function initialiserReservation() {
     if (err) err.textContent = msg || "";
   }
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const nom = document.getElementById("res-nom").value.trim();
-    const tel = document.getElementById("res-tel").value.trim();
+    const errServeur = document.getElementById("err-res-serveur");
+    if (errServeur) errServeur.textContent = "";
+
+    const name = document.getElementById("res-nom").value.trim();
+    const phone = document.getElementById("res-tel").value.trim();
     const date = dateInput.value;
-    const heure = document.getElementById("res-heure").value;
-    const personnes = Number(document.getElementById("res-personnes").value);
+    const time = document.getElementById("res-heure").value;
+    const guests = Number(document.getElementById("res-personnes").value);
     const note = document.getElementById("res-note").value.trim();
 
     const brazzaNow = obtenirHeureBrazzaville();
     const todayIso = formaterDateIso(brazzaNow);
     let invalide = null;
 
-    if (nom.length < 2) {
+    if (name.length < 2) {
       setErr("res-nom", "err-res-nom", "Veuillez saisir votre nom.");
       invalide = invalide || document.getElementById("res-nom");
     } else {
       setErr("res-nom", "err-res-nom", "");
     }
 
-    if (!validerTelephone(tel)) {
-      setErr("res-tel", "err-res-tel", "Téléphone invalide (8 à 16 caractères : chiffres, +, espaces).");
+    if (!validerTelephone(phone)) {
+      setErr("res-tel", "err-res-tel", "Téléphone invalide (8 à 20 caractères : chiffres, +, espaces).");
       invalide = invalide || document.getElementById("res-tel");
     } else {
       setErr("res-tel", "err-res-tel", "");
@@ -457,8 +531,8 @@ function initialiserReservation() {
 
     let heureOk = false;
     let errHeure = "";
-    if (heure && heure.includes(":")) {
-      const [hh, mm] = heure.split(":").map(Number);
+    if (time && time.includes(":")) {
+      const [hh, mm] = time.split(":").map(Number);
       const mins = hh * 60 + mm;
       const minOpen = data.resto.open * 60;
       const maxClose = data.resto.close * 60;
@@ -480,7 +554,7 @@ function initialiserReservation() {
       setErr("res-heure", "err-res-heure", "");
     }
 
-    if (!Number.isInteger(personnes) || personnes < 1 || personnes > 12) {
+    if (!Number.isInteger(guests) || guests < 1 || guests > 12) {
       setErr("res-personnes", "err-res-personnes", "Entre 1 et 12 personnes.");
       invalide = invalide || document.getElementById("res-personnes");
     } else {
@@ -492,33 +566,196 @@ function initialiserReservation() {
       return;
     }
 
-    const ref = genererReferenceReservation();
-    const msg = [
-      `*RÉSERVATION — ${data.resto.name}*`,
-      `Référence : ${ref}`,
-      `Nom : ${nom}`,
-      `Téléphone : ${tel}`,
-      `Date : ${date}`,
-      `Heure : ${heure}`,
-      `Convives : ${personnes}`,
-      note ? `Note : ${note}` : ""
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    const waUrl = `https://wa.me/${data.resto.wa}?text=${encodeURIComponent(msg)}`;
-    document.getElementById("res-ref-valeur").textContent = ref;
-    document.getElementById("res-recap-texte").textContent =
-      `${nom} · ${personnes} ${personnes > 1 ? "personnes" : "personne"} le ${date} à ${heure}.`;
-    document.getElementById("res-lien-wa").setAttribute("href", waUrl);
-    document.getElementById("res-confirmation").hidden = false;
+    const bouton = document.getElementById("btn-valider-reservation");
+    const texteInitial = bouton ? bouton.textContent : "";
+    if (bouton) {
+      bouton.disabled = true;
+      bouton.textContent = "Enregistrement en cours...";
+    }
 
     try {
-      window.open(waUrl, "_blank", "noopener,noreferrer");
-    } catch {
-      // Le bouton sur la confirmation reste cliquable
+      const res = await fetch("/api/reservations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, phone, date, time, guests, note })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ref) {
+        throw new Error(json.error || "Erreur lors de l'enregistrement de la réservation.");
+      }
+
+      jouerSon("succes");
+      window.location.href = `recu.html?r=${encodeURIComponent(json.ref)}`;
+    } catch (err) {
+      if (errServeur) {
+        errServeur.textContent = err.message || "Impossible de joindre le serveur de réservation.";
+      }
+      if (bouton) {
+        bouton.disabled = false;
+        bouton.textContent = texteInitial;
+      }
     }
   });
+}
+
+/* --------------------------------------------------------------------------
+ * 5bis. PAGE PARAMÈTRES (#parametres) & ACCÈS ÉQUIPE (STAFF)
+ * -------------------------------------------------------------------------- */
+
+function lirePinSession() {
+  try {
+    return window.sessionStorage.getItem(CLE_SESSION_PIN) || "";
+  } catch {
+    return "";
+  }
+}
+
+function ecrirePinSession(pin) {
+  try {
+    if (pin) window.sessionStorage.setItem(CLE_SESSION_PIN, pin);
+    else window.sessionStorage.removeItem(CLE_SESSION_PIN);
+  } catch {
+    // Ignorer si sessionStorage bloqué
+  }
+}
+
+function actualiserEtatStaffParametres() {
+  const blocDeverrouille = document.getElementById("staff-deverrouille");
+  const formStaff = document.getElementById("form-param-staff");
+  if (!blocDeverrouille || !formStaff) return;
+
+  const actif = Boolean(lirePinSession());
+  blocDeverrouille.hidden = !actif;
+  blocDeverrouille.style.display = actif ? "grid" : "none";
+  formStaff.hidden = actif;
+}
+
+function initialiserParametres() {
+  const inputNotif = document.getElementById("param-notifications");
+  const inputSon = document.getElementById("param-son");
+  const btnReset = document.getElementById("btn-reset-params");
+  const formStaff = document.getElementById("form-param-staff");
+  const btnVerrouiller = document.getElementById("btn-verrouiller-staff");
+  const errStaff = document.getElementById("err-param-staff");
+
+  const prefs = lirePrefs();
+  appliquerTheme(prefs.theme);
+  if (inputNotif) inputNotif.checked = prefs.notifications;
+  if (inputSon) inputSon.checked = prefs.sound;
+
+  document.querySelectorAll("[data-theme-choix]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const courant = lirePrefs();
+      const nouveauTheme = btn.getAttribute("data-theme-choix");
+      ecrirePrefs({ ...courant, theme: nouveauTheme });
+      appliquerTheme(nouveauTheme);
+      jouerSon("ajout");
+      afficherToast(`Thème « ${btn.textContent.trim()} » appliqué`, true);
+    });
+  });
+
+  if (inputNotif) {
+    inputNotif.addEventListener("change", () => {
+      const courant = lirePrefs();
+      ecrirePrefs({ ...courant, notifications: inputNotif.checked });
+      afficherToast(
+        inputNotif.checked ? "Notifications activées" : "Notifications désactivées",
+        true
+      );
+    });
+  }
+
+  if (inputSon) {
+    inputSon.addEventListener("change", () => {
+      const courant = lirePrefs();
+      ecrirePrefs({ ...courant, sound: inputSon.checked });
+      if (inputSon.checked) jouerSon("succes");
+      afficherToast(inputSon.checked ? "Son activé" : "Son désactivé", true);
+    });
+  }
+
+  if (btnReset) {
+    btnReset.addEventListener("click", () => {
+      const defaut = { theme: "tomate", notifications: true, sound: true };
+      ecrirePrefs(defaut);
+      appliquerTheme(defaut.theme);
+      if (inputNotif) inputNotif.checked = true;
+      if (inputSon) inputSon.checked = true;
+      jouerSon("succes");
+      afficherToast("Préférences réinitialisées", true);
+    });
+  }
+
+  if (btnVerrouiller) {
+    btnVerrouiller.addEventListener("click", () => {
+      ecrirePinSession("");
+      actualiserEtatStaffParametres();
+      afficherToast("Session équipe verrouillée", true);
+    });
+  }
+
+  if (formStaff) {
+    formStaff.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (errStaff) errStaff.textContent = "";
+      const champPin = document.getElementById("param-staff-pin");
+      const pin = champPin ? champPin.value.trim() : "";
+
+      if (!pin) {
+        if (errStaff) errStaff.textContent = "Saisissez le mot de passe du personnel.";
+        return;
+      }
+
+      const btn = document.getElementById("btn-ouvrir-staff");
+      const texteInitial = btn ? btn.textContent : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Vérification...";
+      }
+
+      try {
+        const res = await fetch("/api/staff/list", {
+          headers: { "x-pin": pin },
+          cache: "no-store"
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          if (errStaff) {
+            errStaff.textContent =
+              json.error || "Mot de passe incorrect ou STAFF_PIN non configuré sur le serveur.";
+          }
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = texteInitial;
+          }
+          return;
+        }
+        if (res.status === 404) {
+          throw new Error("L'API serveur (/api) est introuvable sur cet hébergement.");
+        }
+        if (!res.ok) {
+          throw new Error(json.error || "Erreur serveur lors de la vérification.");
+        }
+
+        ecrirePinSession(pin);
+        if (champPin) champPin.value = "";
+        actualiserEtatStaffParametres();
+        jouerSon("succes");
+        window.location.href = "staff.html";
+      } catch (err) {
+        if (errStaff) {
+          errStaff.textContent =
+            (err && err.message) || "Impossible de joindre le serveur pour vérifier l'accès équipe.";
+        }
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = texteInitial;
+        }
+      }
+    });
+  }
+
+  actualiserEtatStaffParametres();
 }
 
 /* --------------------------------------------------------------------------
@@ -540,6 +777,7 @@ function afficherVue(nomVue) {
   });
 
   if (vue === "commander") rendreCommander();
+  if (vue === "parametres") actualiserEtatStaffParametres();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
@@ -564,6 +802,7 @@ function hydraterContenuStatique() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initialiserParametres();
   hydraterContenuStatique();
   actualiserStatutHoraire();
   actualiserBadgePanier();
