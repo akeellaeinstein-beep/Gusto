@@ -433,6 +433,10 @@
       const estReservation = ref.startsWith("RES-");
       const estCommande = ref.startsWith("GUS-");
 
+      let tentatives404 = 0;
+      const MAX_TENTATIVES_404 = 3;
+      let dejaAffiche = false;
+
       async function chargerSuivi() {
         if (!ref) {
           afficherErreur("Aucune référence de commande ou réservation fournie dans l'adresse.");
@@ -451,6 +455,15 @@
           const res = await fetch(endpoint, { cache: "no-store" });
           const json = await res.json().catch(() => ({}));
           if (!res.ok) {
+            if (res.status === 404 && !dejaAffiche && tentatives404 < MAX_TENTATIVES_404) {
+              tentatives404 += 1;
+              const pInfo = elChargement.querySelector("p");
+              if (pInfo) {
+                pInfo.textContent = `Synchronisation de votre suivi (tentative ${tentatives404}/${MAX_TENTATIVES_404})...`;
+              }
+              setTimeout(chargerSuivi, 1500);
+              return;
+            }
             document.getElementById("recu-erreur-titre").textContent = estReservation
               ? "Réservation introuvable"
               : "Commande introuvable";
@@ -458,6 +471,9 @@
             arreterPolling();
             return;
           }
+
+          dejaAffiche = true;
+          tentatives404 = 0;
 
           if (estReservation) {
             rendreReservation(json);

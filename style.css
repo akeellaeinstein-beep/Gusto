@@ -1667,6 +1667,181 @@ textarea.champ-saisie {
   }
 }
 
+/* --- Mémoire / Historique équipe (staff.html) --- */
+.memoire-section {
+  display: grid;
+  gap: 20px;
+}
+
+.memoire-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.memoire-periode-groupe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.memoire-selecteurs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.memoire-selecteurs .champ-saisie {
+  width: auto;
+  min-width: 170px;
+}
+
+.memoire-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 820px) {
+  .memoire-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+.kpi-carte {
+  padding: 18px 20px;
+}
+
+.kpi-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--encre-douce);
+  margin-bottom: 6px;
+}
+
+.kpi-valeur {
+  font-family: var(--police-titre);
+  font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+  font-weight: 800;
+  color: var(--rouge-fonce);
+  line-height: 1.1;
+}
+
+:root[data-theme="sombre"] .kpi-valeur {
+  color: #f6d2ca;
+}
+
+.carte-relief--rouge .kpi-label,
+.carte-relief--rouge .kpi-valeur,
+.carte-relief--rouge .kpi-sous {
+  color: #ffffff;
+}
+
+.kpi-sous {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  color: var(--encre-douce);
+  font-weight: 700;
+}
+
+.barre-item {
+  display: grid;
+  gap: 5px;
+  padding-block: 8px;
+}
+
+.barre-entete {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.barre-piste {
+  height: 12px;
+  border-radius: var(--rayon-pilule);
+  background: var(--creme-creux);
+  border: 1px solid var(--creme-bordure);
+  overflow: hidden;
+}
+
+.barre-rempli {
+  height: 100%;
+  border-radius: var(--rayon-pilule);
+  background: linear-gradient(90deg, var(--rouge-moyen) 0%, var(--rouge) 100%);
+  transition: width 260ms var(--transition-tactile);
+}
+
+.memoire-groupes {
+  display: grid;
+  gap: 10px;
+}
+
+.groupe-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: var(--creme-fond);
+  border: 1.5px solid var(--creme-bordure);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: transform 140ms var(--transition-tactile), border-color 140ms ease;
+}
+
+.groupe-ligne:hover {
+  border-color: var(--rouge);
+  transform: translateY(-1px);
+}
+
+.groupe-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--encre-douce);
+}
+
+.memoire-actions-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.memoire-status-msg {
+  margin-top: 12px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--rouge-fonce);
+}
+
+:root[data-theme="sombre"] .memoire-status-msg {
+  color: #f6d2ca;
+}
+
+.memoire-status-msg a {
+  text-decoration: underline;
+}
+
+.memoire-note-privee {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--encre-douce);
+  margin-bottom: 0;
+}
+
 /* --- Feuille de style d'impression (PDF / Reçu propre) --- */
 @media print {
   body {

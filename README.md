@@ -9,7 +9,7 @@ Site complet pour le restaurant **Chez Gusto** (cuisine congolaise et grillades 
 - `data.mjs` : **seule source de vérité** (informations du restaurant + liste des plats), importée à la fois par le site et par l'API serverless.
 - `index.html`, `app.js`, `style.css` : site principal en une page avec navigation par hash (`#accueil`, `#menu`, `#reserver`, `#commander`, `#contact`, `#parametres`). La zone **Paramètres** (accessible depuis l'en-tête) regroupe le thème (`Tomate`, `Forêt`, `Sombre`), les notifications, le son et le déverrouillage de l'espace équipe par mot de passe.
 - `recu.html` : page de suivi et reçu client pour les commandes (`recu.html?r=GUS-XXXXXX`) et les réservations (`recu.html?r=RES-XXXXXX`), actualisée toutes les 6 secondes tant que la fiche est en attente, puis avec QR code et impression PDF dès validation.
-- `staff.html` : espace équipe protégé par `STAFF_PIN` (`Commandes`, `Réservations`, `Saisie manuelle` et `Scanner QR` compatible `GUS-` / `RES-`).
+- `staff.html` : espace équipe protégé par `STAFF_PIN` (`Commandes`, `Réservations`, `Saisie manuelle`, `Mémoire` par jour/mois/année et `Scanner QR` compatible `GUS-` / `RES-`).
 - `netlify/functions/api.mjs` : API serverless Netlify v2 (`/api/*`) connectée à `@netlify/blobs` (`getStore('orders')` et `getStore('reservations')`).
 - `netlify.toml` : configuration Netlify (`publish = "."`).
 - `package.json` : module ES avec l'unique dépendance `@netlify/blobs`.
@@ -59,3 +59,16 @@ Pour sécuriser `staff.html` et les routes `/api/staff/*`, aucun PIN n'est écri
 4. Redéployez le site si vous venez d'ajouter ou de modifier la variable afin que la fonction serverless prenne en compte le nouveau PIN.
 
 > Sans la variable `STAFF_PIN` définie sur Netlify, toutes les routes d'administration renvoient automatiquement `401`.
+
+---
+
+## Mémoire, exports & sauvegarde GitHub (optionnelle)
+
+Sur Netlify, toutes les commandes et réservations sont **déjà conservées de façon persistante** dans `@netlify/blobs` (l'onglet **Mémoire** dans `staff.html` les classe par **Jour**, **Mois**, **Année** ou **Tout**, avec chiffre d'affaires, répartition par paiement, top plats, export CSV et export JSON).
+
+Pour archiver également des copies JSON dans un **dépôt GitHub PRIVÉ** (fortement recommandé afin de ne pas exposer les téléphones/adresses des clients), ajoutez ces variables dans **Netlify > Environment variables** (ou **Secrets** en test) :
+
+- `GITHUB_TOKEN` : jeton personnel GitHub (*Fine-grained token*) avec uniquement **Contents : Read and write** sur le dépôt d'archives.
+- `GITHUB_REPO` : `proprietaire/nom-du-depot` (dépôt privé).
+- `GITHUB_BRANCH` : `main` (optionnel).
+- `GITHUB_PATH` : `archives` (optionnel).

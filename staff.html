@@ -89,6 +89,9 @@
             <button type="button" role="tab" class="onglet-btn" aria-selected="false" data-staff-tab="saisie">
               Saisie manuelle
             </button>
+            <button type="button" role="tab" class="onglet-btn" aria-selected="false" data-staff-tab="memoire">
+              Mémoire
+            </button>
             <button type="button" role="tab" class="onglet-btn" aria-selected="false" data-staff-tab="scanner">
               Scanner QR
             </button>
@@ -305,7 +308,87 @@
           </div>
         </div>
 
-        <!-- Onglet 4 : Scanner QR -->
+        <!-- Onglet 4 : Mémoire / Historique -->
+        <div id="tab-memoire" hidden>
+          <div class="memoire-section">
+            <div class="carte-relief">
+              <div class="memoire-filtres">
+                <div class="memoire-periode-groupe" role="group" aria-label="Période d'analyse">
+                  <button type="button" class="onglet-btn est-actif" data-hist-period="day">Jour</button>
+                  <button type="button" class="onglet-btn" data-hist-period="month">Mois</button>
+                  <button type="button" class="onglet-btn" data-hist-period="year">Année</button>
+                  <button type="button" class="onglet-btn" data-hist-period="all">Tout</button>
+                </div>
+
+                <div class="memoire-selecteurs">
+                  <input class="champ-saisie" type="date" id="hist-input-day" aria-label="Choisir un jour" />
+                  <input class="champ-saisie" type="month" id="hist-input-month" aria-label="Choisir un mois" hidden />
+                  <select class="champ-saisie" id="hist-input-year" aria-label="Choisir une année" hidden></select>
+                </div>
+              </div>
+              <p class="memoire-note-privee" id="hist-resume-stock">
+                Toutes les commandes et réservations (heure de Brazzaville, UTC+1) sont conservées en mémoire.
+              </p>
+            </div>
+
+            <div class="memoire-kpis" id="hist-kpis"></div>
+
+            <div class="grille-2">
+              <div class="carte-relief">
+                <h2 style="margin-bottom: 10px;">Paiements encaissés</h2>
+                <div id="hist-paiements"></div>
+              </div>
+              <div class="carte-relief">
+                <h2 style="margin-bottom: 10px;">Plats les plus commandés</h2>
+                <div id="hist-top-plats"></div>
+              </div>
+            </div>
+
+            <div class="carte-relief">
+              <h2 style="margin-bottom: 12px;" id="hist-groupes-titre">Détail par période</h2>
+              <p class="texte-intro" style="font-size: 0.9rem; margin-bottom: 12px;">
+                Cliquez sur une ligne pour ouvrir le détail de ce jour ou de ce mois.
+              </p>
+              <div class="memoire-groupes" id="hist-groupes"></div>
+            </div>
+
+            <div class="carte-relief carte-relief--blush">
+              <p class="surtitre">Sauvegarde &amp; archives</p>
+              <h2 style="margin-bottom: 6px;">Exporter ou archiver sur GitHub</h2>
+              <p class="texte-intro" style="font-size: 0.94rem;">
+                Téléchargez la période sélectionnée en Excel (CSV) ou en archive complète (JSON), ou envoyez-la dans votre dépôt GitHub <strong>privé</strong>.
+              </p>
+              <div class="memoire-actions-export">
+                <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-export-csv">
+                  Exporter en CSV
+                </button>
+                <button type="button" class="btn-relief btn-secondaire btn-petit" id="btn-export-json">
+                  Exporter en JSON
+                </button>
+                <button type="button" class="btn-relief btn-sombre btn-petit" id="btn-backup-github">
+                  Sauvegarder sur GitHub
+                </button>
+              </div>
+              <p class="memoire-status-msg" id="hist-backup-status" aria-live="polite"></p>
+              <p class="memoire-note-privee" id="hist-github-info">
+                Sur Netlify, les données sont déjà enregistrées durablement dans Netlify Blobs. Pour activer l'archivage GitHub, ajoutez <code>GITHUB_TOKEN</code> et <code>GITHUB_REPO</code> (dépôt <strong>privé</strong> recommandé) dans les variables d'environnement.
+              </p>
+            </div>
+
+            <div class="carte-relief">
+              <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px;">
+                <h2 style="margin-bottom: 0;">Fiches de la période</h2>
+                <div class="memoire-periode-groupe" role="group" aria-label="Filtrer le type de fiches">
+                  <button type="button" class="onglet-btn est-actif" data-hist-kind="orders">Commandes</button>
+                  <button type="button" class="onglet-btn" data-hist-kind="reservations">Réservations</button>
+                </div>
+              </div>
+              <div class="staff-commandes" id="hist-liste-fiches"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Onglet 5 : Scanner QR -->
         <div id="tab-scanner" hidden>
           <div class="carte-relief" style="max-width: 640px; margin-inline: auto;">
             <h2>Vérifier un reçu ou une réservation</h2>
@@ -1025,8 +1108,362 @@
         }
       }
 
+      /* --- Mémoire / Historique par jour, mois, année & GitHub --- */
+      let ongletActif = "commandes";
+      let histPeriode = "day";
+      let histTypeListe = "orders";
+      let dernierHistorique = null;
+
+      function obtenirValeurPeriode() {
+        if (histPeriode === "day") {
+          return document.getElementById("hist-input-day").value || formaterDateIsoBrazzaville();
+        }
+        if (histPeriode === "month") {
+          return document.getElementById("hist-input-month").value || formaterDateIsoBrazzaville().slice(0, 7);
+        }
+        if (histPeriode === "year") {
+          return document.getElementById("hist-input-year").value || formaterDateIsoBrazzaville().slice(0, 4);
+        }
+        return "all";
+      }
+
+      function synchroniserControlesPeriode() {
+        document.querySelectorAll("[data-hist-period]").forEach((btn) => {
+          btn.classList.toggle("est-actif", btn.getAttribute("data-hist-period") === histPeriode);
+        });
+        document.getElementById("hist-input-day").hidden = histPeriode !== "day";
+        document.getElementById("hist-input-month").hidden = histPeriode !== "month";
+        document.getElementById("hist-input-year").hidden = histPeriode !== "year";
+      }
+
+      function libelleMoisFr(ym) {
+        if (!/^\d{4}-\d{2}$/.test(String(ym || ""))) return String(ym || "");
+        const [a, m] = ym.split("-").map(Number);
+        try {
+          return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(
+            new Date(Date.UTC(a, m - 1, 15))
+          );
+        } catch {
+          return ym;
+        }
+      }
+
+      function neutraliserCelluleCsv(valeur) {
+        let s = String(valeur ?? "");
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+
+      function telechargerFichier(nom, contenu, typeMime) {
+        const blob = new Blob([contenu], { type: typeMime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = nom;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function rendreFichesHistorique() {
+        const conteneur = document.getElementById("hist-liste-fiches");
+        if (!conteneur || !dernierHistorique) return;
+
+        if (histTypeListe === "reservations") {
+          const res = dernierHistorique.reservations || [];
+          if (res.length === 0) {
+            conteneur.innerHTML = `<p class="texte-intro">Aucune réservation sur cette période.</p>`;
+            return;
+          }
+          conteneur.innerHTML = res
+            .map((r) => {
+              let lib = "En attente";
+              let cls = "badge-statut";
+              if (r.status === "confirmed") {
+                lib = "Confirmée";
+                cls = "badge-statut badge-statut--confirmed";
+              } else if (r.status === "declined") {
+                lib = "Refusée";
+                cls = "badge-statut badge-statut--refused";
+              }
+              return `
+                <article class="panier-ligne" style="align-items: flex-start;">
+                  <div style="display: grid; gap: 3px; min-width: 0;">
+                    <strong class="tabular-nums">${echapperHtml(r.ref)} — ${echapperHtml(r.name)}</strong>
+                    <span style="font-size: 0.9rem; color: var(--encre-douce); font-weight: 700;">
+                      ${echapperHtml(r.date)} à ${echapperHtml(r.time)} · ${Number(r.guests) || 1} pers. · ${echapperHtml(r.phone || "")}
+                    </span>
+                    ${r.note ? `<span style="font-size: 0.86rem;">Note : ${echapperHtml(r.note)}</span>` : ""}
+                  </div>
+                  <span class="${cls}">${echapperHtml(lib)}</span>
+                </article>`;
+            })
+            .join("");
+          return;
+        }
+
+        const orders = dernierHistorique.orders || [];
+        if (orders.length === 0) {
+          conteneur.innerHTML = `<p class="texte-intro">Aucune commande sur cette période.</p>`;
+          return;
+        }
+        conteneur.innerHTML = orders
+          .map((c) => {
+            let lib = "En attente";
+            let cls = "badge-statut";
+            if (c.status === "paid") {
+              lib = "Payé";
+              cls = "badge-statut badge-statut--paid";
+            } else if (c.status === "refused") {
+              lib = "Refusé";
+              cls = "badge-statut badge-statut--refused";
+            }
+            const plats = (c.items || [])
+              .map((it) => `${Number(it.qty)}× ${echapperHtml(it.name)}`)
+              .join(", ");
+            return `
+              <article class="panier-ligne" style="align-items: flex-start;">
+                <div style="display: grid; gap: 3px; min-width: 0;">
+                  <strong class="tabular-nums">${echapperHtml(c.ref)} — ${echapperHtml(c.name)} · ${formaterPrix(c.total)}</strong>
+                  <span style="font-size: 0.88rem; color: var(--encre-douce); font-weight: 700;">
+                    ${echapperHtml(formaterHeureBrazzaville(c.createdAt))} · ${echapperHtml(c.mode)} · ${echapperHtml(c.pay)} · ${echapperHtml(c.phone || "")}
+                  </span>
+                  <span style="font-size: 0.86rem;">${plats}</span>
+                </div>
+                <span class="${cls}">${echapperHtml(lib)}</span>
+              </article>`;
+          })
+          .join("");
+      }
+
+      function rendreHistorique(h) {
+        dernierHistorique = h;
+        const s = h.summary || {};
+
+        // Hydrater le sélecteur d'années sans perdre la sélection
+        const selectYear = document.getElementById("hist-input-year");
+        const valAnnee = selectYear.value || h.currentYear;
+        const annees = h.availableYears && h.availableYears.length ? h.availableYears : [h.currentYear];
+        selectYear.innerHTML = annees
+          .map((a) => `<option value="${echapperHtml(a)}">${echapperHtml(a)}</option>`)
+          .join("");
+        selectYear.value = annees.includes(valAnnee) ? valAnnee : annees[0];
+
+        document.getElementById("hist-resume-stock").textContent =
+          `Base totale enregistrée : ${Number(h.totalStoredOrders) || 0} commande(s) et ${Number(h.totalStoredReservations) || 0} réservation(s) (heure de Brazzaville, UTC+1).`;
+
+        document.getElementById("hist-kpis").innerHTML = `
+          <div class="carte-relief carte-relief--rouge kpi-carte">
+            <div class="kpi-label">Chiffre d'affaires payé</div>
+            <div class="kpi-valeur tabular-nums">${formaterPrix(s.revenuePaid)}</div>
+            <div class="kpi-sous">${Number(s.paidOrders) || 0} commande(s) payée(s)</div>
+          </div>
+          <div class="carte-relief kpi-carte">
+            <div class="kpi-label">Total commandes</div>
+            <div class="kpi-valeur tabular-nums">${Number(s.totalOrders) || 0}</div>
+            <div class="kpi-sous">${Number(s.paidOrders) || 0} payée(s) / ${Number(s.totalOrders) || 0}</div>
+          </div>
+          <div class="carte-relief kpi-carte">
+            <div class="kpi-label">En attente / refusées</div>
+            <div class="kpi-valeur tabular-nums">${Number(s.pendingOrders) || 0} / ${Number(s.refusedOrders) || 0}</div>
+            <div class="kpi-sous">À vérifier ou annulées</div>
+          </div>
+          <div class="carte-relief kpi-carte">
+            <div class="kpi-label">Réservations</div>
+            <div class="kpi-valeur tabular-nums">${Number(s.confirmedReservations) || 0} / ${Number(s.totalReservations) || 0}</div>
+            <div class="kpi-sous">${Number(s.pendingReservations) || 0} en attente</div>
+          </div>
+        `;
+
+        // Répartition par moyen de paiement
+        const payEl = document.getElementById("hist-paiements");
+        const maxRev = Math.max(1, Number(s.revenuePaid) || 0);
+        const paiements = ["Espèces", "MTN MoMo", "Airtel Money"];
+        payEl.innerHTML = paiements
+          .map((nom) => {
+            const p = (h.byPayment && h.byPayment[nom]) || { count: 0, revenue: 0 };
+            const pct = s.revenuePaid > 0 ? Math.round((p.revenue / maxRev) * 100) : 0;
+            return `
+              <div class="barre-item">
+                <div class="barre-entete">
+                  <span>${echapperHtml(nom)} (${Number(p.count) || 0})</span>
+                  <span class="tabular-nums">${formaterPrix(p.revenue)} · ${pct}%</span>
+                </div>
+                <div class="barre-piste"><div class="barre-rempli" style="width:${pct}%;"></div></div>
+              </div>`;
+          })
+          .join("");
+
+        // Top plats
+        const topEl = document.getElementById("hist-top-plats");
+        const plats = h.topDishes || [];
+        if (plats.length === 0) {
+          topEl.innerHTML = `<p class="texte-intro" style="font-size:0.92rem;">Aucune vente payée sur cette période.</p>`;
+        } else {
+          const maxQty = Math.max(1, plats[0].qty || 1);
+          topEl.innerHTML = plats
+            .slice(0, 6)
+            .map((d) => {
+              const pct = Math.round((d.qty / maxQty) * 100);
+              return `
+                <div class="barre-item">
+                  <div class="barre-entete">
+                    <span>${echapperHtml(d.name)}</span>
+                    <span class="tabular-nums">${Number(d.qty)}× · ${formaterPrix(d.revenue)}</span>
+                  </div>
+                  <div class="barre-piste"><div class="barre-rempli" style="width:${pct}%;"></div></div>
+                </div>`;
+            })
+            .join("");
+        }
+
+        // Lignes groupées par jour/mois
+        const titreGroupes = document.getElementById("hist-groupes-titre");
+        titreGroupes.textContent =
+          h.period === "year" || h.period === "all" ? "Résumé par mois" : "Résumé par jour";
+
+        const groupesEl = document.getElementById("hist-groupes");
+        const buckets = h.buckets || [];
+        if (buckets.length === 0) {
+          groupesEl.innerHTML = `<p class="texte-intro">Aucune donnée enregistrée sur cette période.</p>`;
+        } else {
+          groupesEl.innerHTML = buckets
+            .map((b) => {
+              const ciblePeriod = h.period === "year" || h.period === "all" ? "month" : "day";
+              const label = ciblePeriod === "month" ? libelleMoisFr(b.key) : b.key;
+              return `
+                <button type="button" class="groupe-ligne" data-drill-period="${ciblePeriod}" data-drill-value="${echapperHtml(b.key)}">
+                  <strong style="text-transform: capitalize;">${echapperHtml(label)}</strong>
+                  <div class="groupe-details tabular-nums">
+                    <span>${Number(b.paidOrders)}/${Number(b.orders)} cmd</span>
+                    <span>${Number(b.confirmedReservations)}/${Number(b.reservations)} rés.</span>
+                    <strong style="color: var(--rouge-fonce);">${formaterPrix(b.revenuePaid)}</strong>
+                  </div>
+                </button>`;
+            })
+            .join("");
+        }
+
+        // Info GitHub
+        const ghInfo = document.getElementById("hist-github-info");
+        if (h.githubConfigured) {
+          ghInfo.innerHTML = `Sauvegarde GitHub <strong>prête</strong>. Chaque clic archive la période sélectionnée dans votre dépôt privé.`;
+        } else {
+          ghInfo.innerHTML = `Sur Netlify, vos données sont déjà enregistrées durablement dans Netlify Blobs. Pour activer en plus l'archivage GitHub, ajoutez <code>GITHUB_TOKEN</code> et <code>GITHUB_REPO</code> (dépôt <strong>privé</strong> recommandé) dans les variables d'environnement.`;
+        }
+
+        rendreFichesHistorique();
+      }
+
+      async function chargerHistorique() {
+        const pin = obtenirPin();
+        if (!pin) return;
+        const val = obtenirValeurPeriode();
+        const url = `/api/staff/history?period=${encodeURIComponent(histPeriode)}&value=${encodeURIComponent(val)}`;
+
+        try {
+          const res = await fetch(url, { headers: { "x-pin": pin }, cache: "no-store" });
+          if (res.status === 401) {
+            deconnecter("Session expirée ou PIN invalide.");
+            return;
+          }
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(json.error || "Erreur lors du chargement de la mémoire.");
+          rendreHistorique(json);
+        } catch (err) {
+          const statusEl = document.getElementById("hist-backup-status");
+          if (statusEl) statusEl.textContent = (err && err.message) || "Impossible de charger l'historique.";
+        }
+      }
+
+      function exporterCsvHistorique() {
+        if (!dernierHistorique) return;
+        const entete = [
+          "Reference",
+          "Date_Brazzaville",
+          "Statut",
+          "Client",
+          "Telephone",
+          "Mode",
+          "Adresse",
+          "Paiement",
+          "Sous_Total_FCFA",
+          "Livraison_FCFA",
+          "Total_FCFA",
+          "Plats",
+          "Note"
+        ];
+        const lignes = (dernierHistorique.orders || []).map((c) => {
+          const plats = (c.items || []).map((i) => `${i.qty}x ${i.name}`).join(" | ");
+          return [
+            c.ref,
+            formaterHeureBrazzaville(c.createdAt),
+            c.status,
+            c.name,
+            c.phone || "",
+            c.mode,
+            c.address || "",
+            c.pay,
+            c.subtotal || 0,
+            c.delivery || 0,
+            c.total || 0,
+            plats,
+            c.note || ""
+          ]
+            .map(neutraliserCelluleCsv)
+            .join(";");
+        });
+        const csv = "\uFEFF" + [entete.map(neutraliserCelluleCsv).join(";"), ...lignes].join("\n");
+        const nom = `chez-gusto-${dernierHistorique.period}-${dernierHistorique.value}.csv`;
+        telechargerFichier(nom, csv, "text/csv;charset=utf-8");
+      }
+
+      function exporterJsonHistorique() {
+        if (!dernierHistorique) return;
+        const nom = `chez-gusto-${dernierHistorique.period}-${dernierHistorique.value}.json`;
+        telechargerFichier(nom, JSON.stringify(dernierHistorique, null, 2), "application/json;charset=utf-8");
+      }
+
+      async function lancerSauvegardeGithub() {
+        const statusEl = document.getElementById("hist-backup-status");
+        const btn = document.getElementById("btn-backup-github");
+        const initTexte = btn.textContent;
+        statusEl.textContent = "";
+        btn.disabled = true;
+        btn.textContent = "Envoi vers GitHub...";
+
+        try {
+          const res = await fetch("/api/staff/backup-github", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-pin": obtenirPin() },
+            body: JSON.stringify({ period: histPeriode, value: obtenirValeurPeriode() })
+          });
+          if (res.status === 401) {
+            deconnecter("Session expirée ou PIN invalide.");
+            return;
+          }
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(json.error || "Échec de la sauvegarde GitHub.");
+
+          const lien =
+            json.commitUrl && /^https:\/\/github\.com\//.test(json.commitUrl)
+              ? ` · <a href="${echapperHtml(json.commitUrl)}" target="_blank" rel="noopener noreferrer">Voir sur GitHub</a>`
+              : "";
+          statusEl.innerHTML = `Archive enregistrée : <code>${echapperHtml(json.path)}</code> (${Number(json.ordersCount) || 0} cmd, ${Number(json.reservationsCount) || 0} rés.)${lien}`;
+        } catch (err) {
+          statusEl.textContent = (err && err.message) || "Impossible d'envoyer l'archive sur GitHub.";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = initTexte;
+        }
+      }
+
       /* --- Événements --- */
-      document.getElementById("manual-date").value = formaterDateIsoBrazzaville();
+      const aujourdHuiBrazza = formaterDateIsoBrazzaville();
+      document.getElementById("manual-date").value = aujourdHuiBrazza;
+      document.getElementById("hist-input-day").value = aujourdHuiBrazza;
+      document.getElementById("hist-input-month").value = aujourdHuiBrazza.slice(0, 7);
       rendrePlatsSaisieManuelle();
 
       document.getElementById("form-pin").addEventListener("submit", async (e) => {
@@ -1041,7 +1478,10 @@
       });
 
       btnDeconnexion.addEventListener("click", () => deconnecter(""));
-      document.getElementById("btn-actualiser").addEventListener("click", () => chargerDonneesEquipe());
+      document.getElementById("btn-actualiser").addEventListener("click", () => {
+        chargerDonneesEquipe();
+        if (ongletActif === "memoire") chargerHistorique();
+      });
 
       document.getElementById("liste-commandes").addEventListener("click", (e) => {
         const btn = e.target.closest("[data-staff-set][data-ref]");
@@ -1058,6 +1498,7 @@
       document.querySelectorAll("[data-staff-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const tab = btn.getAttribute("data-staff-tab");
+          ongletActif = tab;
           document.querySelectorAll("[data-staff-tab]").forEach((b) => {
             const actif = b === btn;
             b.classList.toggle("est-actif", actif);
@@ -1066,10 +1507,49 @@
           document.getElementById("tab-commandes").hidden = tab !== "commandes";
           document.getElementById("tab-reservations").hidden = tab !== "reservations";
           document.getElementById("tab-saisie").hidden = tab !== "saisie";
+          document.getElementById("tab-memoire").hidden = tab !== "memoire";
           document.getElementById("tab-scanner").hidden = tab !== "scanner";
           if (tab !== "scanner") arreterCamera();
+          if (tab === "memoire") chargerHistorique();
         });
       });
+
+      document.querySelectorAll("[data-hist-period]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          histPeriode = btn.getAttribute("data-hist-period");
+          synchroniserControlesPeriode();
+          chargerHistorique();
+        });
+      });
+
+      ["hist-input-day", "hist-input-month", "hist-input-year"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", () => chargerHistorique());
+      });
+
+      document.getElementById("hist-groupes").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-drill-period][data-drill-value]");
+        if (!btn) return;
+        histPeriode = btn.getAttribute("data-drill-period");
+        const val = btn.getAttribute("data-drill-value");
+        if (histPeriode === "month") document.getElementById("hist-input-month").value = val;
+        if (histPeriode === "day") document.getElementById("hist-input-day").value = val;
+        synchroniserControlesPeriode();
+        chargerHistorique();
+      });
+
+      document.querySelectorAll("[data-hist-kind]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          histTypeListe = btn.getAttribute("data-hist-kind");
+          document.querySelectorAll("[data-hist-kind]").forEach((b) => {
+            b.classList.toggle("est-actif", b === btn);
+          });
+          rendreFichesHistorique();
+        });
+      });
+
+      document.getElementById("btn-export-csv").addEventListener("click", exporterCsvHistorique);
+      document.getElementById("btn-export-json").addEventListener("click", exporterJsonHistorique);
+      document.getElementById("btn-backup-github").addEventListener("click", lancerSauvegardeGithub);
 
       document.getElementById("form-saisie-manuelle").addEventListener("change", (e) => {
         if (e.target && e.target.name === "manual-type") basculerTypeSaisie();

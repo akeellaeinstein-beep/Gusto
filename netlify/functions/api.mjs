@@ -32,7 +32,8 @@ function reponseJson(donnees, statut = 200) {
     status: statut,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store"
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      Vary: "x-pin"
     }
   });
 }
@@ -114,6 +115,23 @@ function formaterDateIso(d) {
   const mois = String(d.getMonth() + 1).padStart(2, "0");
   const jour = String(d.getDate()).padStart(2, "0");
   return `${annee}-${mois}-${jour}`;
+}
+
+function extraireDateBrazzaville(iso) {
+  const ts = new Date(iso || "").getTime();
+  if (!Number.isFinite(ts)) return { day: "", month: "", year: "" };
+  const brazza = new Date(ts + 3600000); // UTC+1 fixe (Congo sans heure d'été)
+  const year = String(brazza.getUTCFullYear());
+  const month = `${year}-${String(brazza.getUTCMonth() + 1).padStart(2, "0")}`;
+  const day = `${month}-${String(brazza.getUTCDate()).padStart(2, "0")}`;
+  return { day, month, year };
+}
+
+function obtenirEnv(cle) {
+  if (typeof Netlify !== "undefined" && Netlify.env && typeof Netlify.env.get === "function") {
+    return String(Netlify.env.get(cle) || "").trim();
+  }
+  return String(process.env[cle] || "").trim();
 }
 
 function validerDateReelleIso(dateStr) {
@@ -329,9 +347,9 @@ async function lireCommande(req, store, refBrute) {
   return reponseJson(commandePublique, 200);
 }
 
-async function listerElementsStore(store, prefixe) {
+async function listerElementsStore(store, prefixe, limite = 60) {
   const cles = [];
-  for await (const page of store.list({ paginate: true })) {
+  for await (const page of store.list({ prefix: prefixe, paginate: true })) {
     for (const blob of page.blobs) {
       if (blob && blob.key && blob.key.startsWith(prefixe)) {
         cles.push(blob.key);
@@ -352,7 +370,7 @@ async function listerElementsStore(store, prefixe) {
   return bruts
     .filter((item) => item && typeof item === "object")
     .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
-    .slice(0, 60);
+    .slice(0, limite);
 }
 
 async function listerCommandesEquipe(req, store) {
@@ -589,14 +607,351 @@ async function creerSaisieManuelleEquipe(req, ordersStore, reservationsStore) {
 }
 
 /* --------------------------------------------------------------------------
+ * MÉMOIRE / HISTORIQUE PAR JOUR, MOIS, ANNÉE & SAUVEGARDE GITHUB
+ * -------------------------------------------------------------------------- */
+
+const PERIODES_AUTORISEES = new Set(["day", "month", "year", "all"]);
+
+function normaliserFiltrePeriode(periodBrut, valueBrute) {
+  const maintenant = obtenirMaintenantBrazzaville();
+  const aujourdhui = formaterDateIso(maintenant);
+  const moisActuel = aujourdhui.slice(0, 7);
+  const anneeActuelle = aujourdhui.slice(0, 4);
+
+  const period = PERIODES_AUTORISEES.has(periodBrut) ? periodBrut : "day";
+  let value = String(valueBrute || "").trim();
+
+  if (period === "day" && !validerDateReelleIso(value)) {
+    value = aujourdhui;
+  } else if (period === "month" && !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+    value = moisActuel;
+  } else if (period === "year" && !/^\d{4}$/.test(value)) {
+    value = anneeActuelle;
+  } else if (period === "all") {
+    value = "all";
+  }
+
+  return { period, value, today: aujourdhui, currentMonth: moisActuel, currentYear: anneeActuelle };
+}
+
+function elementCorrespondPeriode(item, period, value) {
+  if (period === "all") return true;
+  const d = extraireDateBrazzaville(item.createdAt);
+  if (!d.day) return false;
+  if (period === "day") return d.day === value;
+  if (period === "month") return d.month === value;
+  if (period === "year") return d.year === value;
+  return true;
+}
+
+async function construireHistorique(ordersStore, reservationsStore, periodBrut, valueBrute) {
+  const filtre = normaliserFiltrePeriode(periodBrut, valueBrute);
+  const [toutesCommandes, toutesReservations] = await Promise.all([
+    listerElementsStore(ordersStore, "GUS-", 5000),
+    listerElementsStore(reservationsStore, "RES-", 5000)
+  ]);
+
+  const anneesSet = new Set([filtre.currentYear]);
+  const moisSet = new Set([filtre.currentMonth]);
+
+  for (const c of toutesCommandes) {
+    const d = extraireDateBrazzaville(c.createdAt);
+    if (d.year) anneesSet.add(d.year);
+    if (d.month) moisSet.add(d.month);
+  }
+  for (const r of toutesReservations) {
+    const d = extraireDateBrazzaville(r.createdAt);
+    if (d.year) anneesSet.add(d.year);
+    if (d.month) moisSet.add(d.month);
+  }
+
+  const orders = toutesCommandes.filter((c) => elementCorrespondPeriode(c, filtre.period, filtre.value));
+  const reservations = toutesReservations.filter((r) =>
+    elementCorrespondPeriode(r, filtre.period, filtre.value)
+  );
+
+  const summary = {
+    totalOrders: orders.length,
+    paidOrders: 0,
+    pendingOrders: 0,
+    refusedOrders: 0,
+    revenuePaid: 0,
+    totalReservations: reservations.length,
+    confirmedReservations: 0,
+    pendingReservations: 0,
+    declinedReservations: 0
+  };
+
+  const byPayment = {
+    Espèces: { count: 0, revenue: 0 },
+    "MTN MoMo": { count: 0, revenue: 0 },
+    "Airtel Money": { count: 0, revenue: 0 }
+  };
+
+  const platsMap = new Map();
+  const bucketsMap = new Map();
+
+  function obtenirBucket(cle) {
+    if (!bucketsMap.has(cle)) {
+      bucketsMap.set(cle, {
+        key: cle,
+        orders: 0,
+        paidOrders: 0,
+        revenuePaid: 0,
+        reservations: 0,
+        confirmedReservations: 0
+      });
+    }
+    return bucketsMap.get(cle);
+  }
+
+  const cleBucketPour = (iso) => {
+    const d = extraireDateBrazzaville(iso);
+    if (!d.day) return "inconnu";
+    if (filtre.period === "year" || filtre.period === "all") return d.month;
+    return d.day;
+  };
+
+  for (const c of orders) {
+    const b = obtenirBucket(cleBucketPour(c.createdAt));
+    b.orders += 1;
+    const montant = Number(c.total) || 0;
+
+    if (c.status === "paid") {
+      summary.paidOrders += 1;
+      summary.revenuePaid += montant;
+      b.paidOrders += 1;
+      b.revenuePaid += montant;
+
+      const payKey = byPayment[c.pay] ? c.pay : "Espèces";
+      byPayment[payKey].count += 1;
+      byPayment[payKey].revenue += montant;
+
+      if (Array.isArray(c.items)) {
+        for (const it of c.items) {
+          const id = String(it.id || it.name || "");
+          if (!id) continue;
+          const prev = platsMap.get(id) || {
+            id,
+            name: String(it.name || id),
+            qty: 0,
+            revenue: 0
+          };
+          prev.qty += Number(it.qty) || 0;
+          prev.revenue += Number(it.lineTotal) || (Number(it.price) || 0) * (Number(it.qty) || 0);
+          platsMap.set(id, prev);
+        }
+      }
+    } else if (c.status === "refused") {
+      summary.refusedOrders += 1;
+    } else {
+      summary.pendingOrders += 1;
+    }
+  }
+
+  for (const r of reservations) {
+    const b = obtenirBucket(cleBucketPour(r.createdAt));
+    b.reservations += 1;
+    if (r.status === "confirmed") {
+      summary.confirmedReservations += 1;
+      b.confirmedReservations += 1;
+    } else if (r.status === "declined") {
+      summary.declinedReservations += 1;
+    } else {
+      summary.pendingReservations += 1;
+    }
+  }
+
+  const topDishes = Array.from(platsMap.values())
+    .sort((a, b) => b.qty - a.qty || b.revenue - a.revenue)
+    .slice(0, 10);
+
+  const buckets = Array.from(bucketsMap.values()).sort((a, b) => b.key.localeCompare(a.key));
+
+  const githubConfigured = Boolean(obtenirEnv("GITHUB_TOKEN") && obtenirEnv("GITHUB_REPO"));
+
+  return {
+    period: filtre.period,
+    value: filtre.value,
+    today: filtre.today,
+    currentMonth: filtre.currentMonth,
+    currentYear: filtre.currentYear,
+    availableYears: Array.from(anneesSet).sort((a, b) => b.localeCompare(a)),
+    availableMonths: Array.from(moisSet).sort((a, b) => b.localeCompare(a)),
+    summary,
+    byPayment,
+    topDishes,
+    buckets,
+    orders,
+    reservations,
+    githubConfigured,
+    totalStoredOrders: toutesCommandes.length,
+    totalStoredReservations: toutesReservations.length
+  };
+}
+
+async function lireHistoriqueEquipe(req, url, ordersStore, reservationsStore) {
+  if (!verifierPinEquipe(req)) {
+    return reponseAccesEquipeRefuse();
+  }
+
+  const period = url.searchParams.get("period") || "day";
+  const value = url.searchParams.get("value") || "";
+  const historique = await construireHistorique(ordersStore, reservationsStore, period, value);
+  return reponseJson(historique, 200);
+}
+
+function construireCheminArchiveGithub(baseDir, period, value) {
+  if (period === "day") {
+    return `${baseDir}/${value.slice(0, 4)}/${value}.json`;
+  }
+  if (period === "month") {
+    return `${baseDir}/${value.slice(0, 4)}/${value}.json`;
+  }
+  if (period === "year") {
+    return `${baseDir}/${value}/annee-${value}.json`;
+  }
+  return `${baseDir}/complet-chez-gusto.json`;
+}
+
+async function sauvegarderSurGithub(req, ordersStore, reservationsStore) {
+  if (!verifierPinEquipe(req)) {
+    return reponseAccesEquipeRefuse();
+  }
+
+  const token = obtenirEnv("GITHUB_TOKEN");
+  const repo = obtenirEnv("GITHUB_REPO");
+  const branch = obtenirEnv("GITHUB_BRANCH") || "main";
+  const baseDirRaw = obtenirEnv("GITHUB_PATH") || "archives";
+  const baseDir = baseDirRaw.replace(/^\/+|\/+$/g, "");
+
+  if (!token || !repo) {
+    return reponseJson(
+      {
+        error:
+          "Sauvegarde GitHub non configurée. Ajoutez GITHUB_TOKEN et GITHUB_REPO (dépôt privé) dans vos variables d'environnement Netlify."
+      },
+      400
+    );
+  }
+
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+    return reponseJson({ error: "Format de GITHUB_REPO invalide (attendu : proprietaire/depot)." }, 400);
+  }
+  if (!/^[A-Za-z0-9._/-]+$/.test(branch) || branch.includes("..")) {
+    return reponseJson({ error: "Nom de branche GITHUB_BRANCH invalide." }, 400);
+  }
+  if (!baseDir || !/^[A-Za-z0-9._/-]+$/.test(baseDir) || baseDir.includes("..")) {
+    return reponseJson({ error: "Chemin GITHUB_PATH invalide." }, 400);
+  }
+
+  const { corps, erreur } = await lireCorpsJson(req);
+  if (erreur) return reponseJson({ error: erreur }, 400);
+
+  const historique = await construireHistorique(
+    ordersStore,
+    reservationsStore,
+    corps.period || "all",
+    corps.value || ""
+  );
+
+  const archivePath = construireCheminArchiveGithub(baseDir, historique.period, historique.value);
+  const encodedPath = archivePath
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+
+  const apiUrl = `https://api.github.com/repos/${repo}/contents/${encodedPath}`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "chez-gusto-archive"
+  };
+
+  let existingSha = "";
+  const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+    method: "GET",
+    headers
+  });
+
+  if (checkRes.status === 200) {
+    const existing = await checkRes.json().catch(() => ({}));
+    if (existing && typeof existing.sha === "string") {
+      existingSha = existing.sha;
+    }
+  } else if (checkRes.status !== 404) {
+    const errText = await checkRes.json().catch(() => ({}));
+    return reponseJson(
+      { error: errText.message || `Erreur GitHub (${checkRes.status}) lors de la vérification du fichier.` },
+      502
+    );
+  }
+
+  const savedAt = new Date().toISOString();
+  const payloadArchive = {
+    restaurant: data.resto.name,
+    savedAt,
+    timezone: "Africa/Brazzaville (UTC+1)",
+    period: historique.period,
+    value: historique.value,
+    summary: historique.summary,
+    byPayment: historique.byPayment,
+    topDishes: historique.topDishes,
+    buckets: historique.buckets,
+    orders: historique.orders,
+    reservations: historique.reservations
+  };
+
+  const contenuBase64 = Buffer.from(JSON.stringify(payloadArchive, null, 2), "utf8").toString(
+    "base64"
+  );
+
+  const putBody = {
+    message: `Archive Chez Gusto (${historique.period}: ${historique.value}) — ${historique.summary.totalOrders} cmd / ${historique.summary.totalReservations} res`,
+    content: contenuBase64,
+    branch
+  };
+  if (existingSha) putBody.sha = existingSha;
+
+  const putRes = await fetch(apiUrl, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(putBody)
+  });
+
+  const putJson = await putRes.json().catch(() => ({}));
+  if (!putRes.ok) {
+    return reponseJson(
+      { error: putJson.message || `Échec de l'envoi vers GitHub (${putRes.status}).` },
+      502
+    );
+  }
+
+  return reponseJson(
+    {
+      ok: true,
+      path: archivePath,
+      savedAt,
+      commitUrl: (putJson.commit && putJson.commit.html_url) || "",
+      ordersCount: historique.summary.totalOrders,
+      reservationsCount: historique.summary.totalReservations,
+      revenuePaid: historique.summary.revenuePaid
+    },
+    200
+  );
+}
+
+/* --------------------------------------------------------------------------
  * ROUTEUR PRINCIPAL
  * -------------------------------------------------------------------------- */
 
 export default async function handler(req) {
   const url = new URL(req.url);
   const chemin = url.pathname.replace(/\/+$/, "");
-  const ordersStore = getStore("orders");
-  const reservationsStore = getStore("reservations");
+  /* Cohérence forte (strong) : évite les 404 juste après une commande/réservation et les listes vides côté équipe */
+  const ordersStore = getStore({ name: "orders", consistency: "strong" });
+  const reservationsStore = getStore({ name: "reservations", consistency: "strong" });
 
   try {
     if (req.method === "POST" && chemin === "/api/orders") {
@@ -635,6 +990,14 @@ export default async function handler(req) {
 
     if (req.method === "POST" && chemin === "/api/staff/manual") {
       return await creerSaisieManuelleEquipe(req, ordersStore, reservationsStore);
+    }
+
+    if (req.method === "GET" && chemin === "/api/staff/history") {
+      return await lireHistoriqueEquipe(req, url, ordersStore, reservationsStore);
+    }
+
+    if (req.method === "POST" && chemin === "/api/staff/backup-github") {
+      return await sauvegarderSurGithub(req, ordersStore, reservationsStore);
     }
 
     return reponseJson({ error: "Route API introuvable." }, 404);
