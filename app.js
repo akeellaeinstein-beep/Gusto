@@ -694,6 +694,21 @@ function initialiserParametres() {
     });
   }
 
+  const btnToggleParamPin = document.getElementById("btn-toggle-param-pin");
+  if (btnToggleParamPin) {
+    btnToggleParamPin.addEventListener("click", () => {
+      const champPin = document.getElementById("param-staff-pin");
+      if (!champPin) return;
+      const visible = champPin.type === "text";
+      champPin.type = visible ? "password" : "text";
+      btnToggleParamPin.textContent = visible ? "Voir" : "Cacher";
+      btnToggleParamPin.setAttribute(
+        "aria-label",
+        visible ? "Afficher le mot de passe" : "Masquer le mot de passe"
+      );
+    });
+  }
+
   if (formStaff) {
     formStaff.addEventListener("submit", async (e) => {
       e.preventDefault();

@@ -59,14 +59,28 @@
 
           <div class="champ-groupe">
             <label class="champ-label" for="input-pin">Mot de passe / Code PIN</label>
-            <input
-              class="champ-saisie"
-              type="password"
-              id="input-pin"
-              autocomplete="current-password"
-              placeholder="Entrez votre code PIN"
-              required
-            />
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <input
+                class="champ-saisie"
+                type="password"
+                id="input-pin"
+                autocomplete="current-password"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                placeholder="Entrez votre code PIN"
+                style="flex: 1; min-width: 0;"
+                required
+              />
+              <button
+                type="button"
+                class="btn-relief btn-secondaire btn-petit"
+                id="btn-toggle-staff-pin"
+                aria-label="Afficher le mot de passe"
+              >
+                Voir
+              </button>
+            </div>
             <span class="message-erreur" id="err-pin" aria-live="polite"></span>
           </div>
 
@@ -1465,6 +1479,21 @@
       document.getElementById("hist-input-day").value = aujourdHuiBrazza;
       document.getElementById("hist-input-month").value = aujourdHuiBrazza.slice(0, 7);
       rendrePlatsSaisieManuelle();
+
+      const btnToggleStaffPin = document.getElementById("btn-toggle-staff-pin");
+      if (btnToggleStaffPin) {
+        btnToggleStaffPin.addEventListener("click", () => {
+          const champ = document.getElementById("input-pin");
+          if (!champ) return;
+          const visible = champ.type === "text";
+          champ.type = visible ? "password" : "text";
+          btnToggleStaffPin.textContent = visible ? "Voir" : "Cacher";
+          btnToggleStaffPin.setAttribute(
+            "aria-label",
+            visible ? "Afficher le mot de passe" : "Masquer le mot de passe"
+          );
+        });
+      }
 
       document.getElementById("form-pin").addEventListener("submit", async (e) => {
         e.preventDefault();

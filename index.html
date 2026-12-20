@@ -578,14 +578,28 @@
             <form class="formulaire-pile" id="form-param-staff" novalidate>
               <div class="champ-groupe">
                 <label class="champ-label" for="param-staff-pin">Mot de passe personnel</label>
-                <input
-                  class="champ-saisie"
-                  type="password"
-                  id="param-staff-pin"
-                  autocomplete="current-password"
-                  placeholder="Entrez le mot de passe équipe"
-                  required
-                />
+                <div style="display: flex; gap: 8px; align-items: center;">
+                  <input
+                    class="champ-saisie"
+                    type="password"
+                    id="param-staff-pin"
+                    autocomplete="current-password"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    placeholder="Entrez le mot de passe équipe"
+                    style="flex: 1; min-width: 0;"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="btn-relief btn-secondaire btn-petit"
+                    id="btn-toggle-param-pin"
+                    aria-label="Afficher le mot de passe"
+                  >
+                    Voir
+                  </button>
+                </div>
                 <span class="message-erreur" id="err-param-staff" aria-live="polite"></span>
               </div>
               <button type="submit" class="btn-relief btn-sombre btn-plein" id="btn-ouvrir-staff">
