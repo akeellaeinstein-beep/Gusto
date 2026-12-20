@@ -37,7 +37,7 @@ export default {
       2500,
       "",
       "Quatre triangles croustillants farcis au bœuf haché, oignons verts et piment doux, sauce tomate maison.",
-      ""
+      "images/samoussas.jpg"
     ],
     [
       "ent-avocat-crevettes",
@@ -46,7 +46,7 @@ export default {
       3500,
       "",
       "Demi-avocat fondant garni de crevettes sautées au citron vert, coriandre fraîche et vinaigrette relevée.",
-      ""
+      "images/avocat-crevettes.jpg"
     ],
     [
       "ent-mikate-sales",
@@ -55,7 +55,7 @@ export default {
       2000,
       "",
       "Six beignets dorés à la farine de haricots blancs et piment vert, croustillants et moelleux.",
-      ""
+      "images/mikate-sales.jpg"
     ],
     [
       "ent-gesiers",
@@ -64,7 +64,7 @@ export default {
       3000,
       "",
       "Gésiers de volaille marinés au gingembre et poivre blanc, saisis sur braise avec oignons caramélisés.",
-      ""
+      "images/brochettes-gesiers.jpg"
     ],
 
     /* === PLATS === */
@@ -102,7 +102,7 @@ export default {
       9500,
       "",
       "Filet de capitaine du fleuve parfumé à la citronnelle et poireaux, cuit doucement en papillote.",
-      ""
+      "images/liboke-capitaine.jpg"
     ],
     [
       "pla-ntaba-mijotee",
@@ -111,7 +111,7 @@ export default {
       9000,
       "",
       "Viande de chèvre tendre longuement mijotée aux tomates fraîches, ciboulette et épices maison.",
-      ""
+      "images/ntaba-mijotee.jpg"
     ],
     [
       "pla-madesu",
@@ -120,7 +120,7 @@ export default {
       6000,
       "",
       "Haricots blancs fondants mijotés en sauce tomate parfumée, accompagnés de poisson fumé effiloché.",
-      ""
+      "images/madesu.jpg"
     ],
 
     /* === GRILLADES === */
@@ -140,7 +140,7 @@ export default {
       7000,
       "",
       "Mariné 12 heures au gingembre, ail, moutarde et herbes fraîches, grillé au charbon de bois.",
-      ""
+      "images/poulet-braise.jpg"
     ],
     [
       "gri-brochettes-boeuf",
@@ -158,7 +158,7 @@ export default {
       7500,
       "",
       "Côtes de porc caramélisées à la sauce tomate fumée, miel sauvage et poivre noir concassé.",
-      ""
+      "images/cotes-porc.jpg"
     ],
     [
       "gri-assiette-royale",
@@ -167,7 +167,7 @@ export default {
       12000,
       "",
       "Grand plateau à partager : demi-poulet braisé, deux brochettes de bœuf, deux côtelettes et sauce piment.",
-      ""
+      "images/assiette-royale.jpg"
     ],
 
     /* === ACCOMPAGNEMENTS === */
@@ -178,7 +178,7 @@ export default {
       1500,
       "",
       "Pâte de manioc traditionnelle préparée avec soin et cuite dans sa feuille, idéale avec tout plat.",
-      ""
+      "images/chikwangue.jpg"
     ],
     [
       "acc-plantain",
@@ -187,7 +187,7 @@ export default {
       2000,
       "",
       "Rondelles de bananes plantain mûres frites à point, dorées et fondantes.",
-      ""
+      "images/bananes-plantain.jpg"
     ],
     [
       "acc-fufu",
@@ -196,7 +196,7 @@ export default {
       1500,
       "",
       "Boule de fufu lisse et chaude préparée à la minute pour accompagner sauces et bouillons.",
-      ""
+      "images/fufu.jpg"
     ],
     [
       "acc-riz-gingembre",
@@ -205,7 +205,7 @@ export default {
       2000,
       "",
       "Riz long grain cuit dans un bouillon léger au gingembre frais et oignons doux.",
-      ""
+      "images/riz-gingembre.jpg"
     ],
 
     /* === BOISSONS === */
@@ -216,7 +216,7 @@ export default {
       1500,
       "",
       "Gingembre pressé maison relevé de citron vert et d'ananas naturel, servi bien glacé (50 cl).",
-      ""
+      "images/jus-gingembre.jpg"
     ],
     [
       "boi-bissap",
@@ -225,7 +225,7 @@ export default {
       1500,
       "",
       "Infusion rubis de fleurs d'hibiscus, menthe fraîche et sucre de canne roux (50 cl).",
-      ""
+      "images/jus-bissap.jpg"
     ],
     [
       "boi-corossol",
@@ -234,7 +234,7 @@ export default {
       2000,
       "",
       "Purée de corossol frais allongée à l'eau minérale fraîche, sans conservateur (50 cl).",
-      ""
+      "images/nectar-corossol.jpg"
     ],
 
     /* === DESSERTS === */
@@ -245,7 +245,7 @@ export default {
       2000,
       "",
       "Cinq beignets tièdes saupoudrés de sucre vanillé et nappés de miel naturel du Congo.",
-      ""
+      "images/mikate-miel.jpg"
     ],
     [
       "des-salade-mangue",
@@ -254,7 +254,7 @@ export default {
       2500,
       "",
       "Dés de mangue juteuse, papaye rouge et ananas frais parfumés au zeste de citron vert.",
-      ""
+      "images/salade-mangue.jpg"
     ]
   ]
 };
