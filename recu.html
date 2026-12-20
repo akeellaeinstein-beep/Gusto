@@ -10,13 +10,13 @@
     />
     <link
       rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧾</text></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%23151515'/><text x='50' y='68' font-family='Arial,sans-serif' font-size='58' font-weight='700' text-anchor='middle' fill='%23FFFFFF'>G</text></svg>"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Nunito:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
     />
     <link rel="stylesheet" href="style.css" />
     <script>
@@ -29,7 +29,7 @@
     </script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   </head>
-  <body style="padding-bottom: 40px;">
+  <body style="padding-bottom: 64px;">
     <header class="entete-site non-imprimable">
       <div class="conteneur entete-interne">
         <a class="marque" href="index.html#accueil">
@@ -96,20 +96,37 @@
       }
 
       function construireMessageWhatsApp(commande) {
+        const estLivraison = commande.mode === "Livraison";
+        const fraisLivraison = estLivraison ? Number(commande.delivery) || 0 : 0;
+        const totalCommande = estLivraison
+          ? Number(commande.total) || 0
+          : Number(commande.subtotal) || Number(commande.total) || 0;
+        const noteNettoyee = String(commande.note || "").trim();
+
         const lignes = [
-          `*COMMANDE ${commande.ref} — ${data.resto.name}*`,
+          `COMMANDE ${commande.ref} — ${data.resto.name}`,
           `Client : ${commande.name}`,
           `Mode : ${commande.mode}`,
-          commande.mode === "Livraison" && commande.address ? `Adresse : ${commande.address}` : "",
+          estLivraison && commande.address ? `Adresse : ${commande.address}` : null,
           `Paiement choisi : ${commande.pay}`,
-          commande.note ? `Note : ${commande.note}` : "",
+          noteNettoyee ? `Note : ${noteNettoyee}` : null,
           "",
-          "*Plats :*",
-          ...commande.items.map((it) => `- ${it.qty} × ${it.name} (${formaterPrix(it.lineTotal)})`),
+          "Plats :",
+          ...(commande.items || []).map(
+            (it) => `${it.qty} × ${it.name} (${formaterPrix(it.lineTotal)})`
+          ),
           "",
-          commande.delivery > 0 ? `Livraison : ${formaterPrix(commande.delivery)}` : "",
-          `*Total : ${formaterPrix(commande.total)}*`
-        ].filter(Boolean);
+          estLivraison ? `Livraison : ${formaterPrix(fraisLivraison)}` : null,
+          `Total : ${formaterPrix(totalCommande)}`,
+          "",
+          "— POUR PAYER —",
+          "1. Envoyez le total au +242 06 642 30 90 (MTN MoMo, compte Chez Gusto).",
+          "2. Envoyez la capture du paiement dans cette discussion.",
+          "3. Votre reçu avec QR code arrive après vérification de l'équipe.",
+          "",
+          "Ne payez qu'au numéro écrit dans ce message.",
+          "L'équipe ne demande jamais votre code MoMo."
+        ].filter((ligne) => ligne !== null);
 
         return `https://wa.me/${data.resto.wa}?text=${encodeURIComponent(lignes.join("\n"))}`;
       }

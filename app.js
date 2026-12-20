@@ -52,10 +52,9 @@ function formaterDateIso(d) {
 }
 
 function validerTelephone(valeur) {
-  const nettoye = String(valeur || "").trim();
-  if (nettoye.length < 8 || nettoye.length > 20) return false;
-  if (!/^[0-9+ ]+$/.test(nettoye)) return false;
-  return nettoye.replace(/\D/g, "").length >= 8;
+  const nettoye = String(valeur || "").replace(/[\s.-]+/g, "");
+  if (!nettoye) return false;
+  return /^(?:\+242\d{9}|0\d{9}|\d{9})$/.test(nettoye);
 }
 
 function lirePrefs() {
@@ -160,8 +159,16 @@ function ecrirePanier(panier) {
 
 function obtenirCartePlats() {
   const carte = new Map();
-  for (const [id, category, name, price, emoji, description] of data.menu) {
-    carte.set(id, { id, category, name, price: Number(price), emoji, description });
+  for (const [id, category, name, price, emoji, description, image] of data.menu) {
+    carte.set(id, {
+      id,
+      category,
+      name,
+      price: Number(price),
+      emoji: emoji || "",
+      description,
+      image: typeof image === "string" ? image.trim() : ""
+    });
   }
   return carte;
 }
@@ -269,22 +276,53 @@ function htmlCartePlat(plat) {
         </div>`
       : `<button type="button" class="btn-relief btn-primaire btn-petit" data-plat-ajout="${echapperHtml(plat.id)}">Ajouter</button>`;
 
+  const blocMedia = plat.image
+    ? `<div class="plat-media">
+        <img
+          src="${echapperHtml(plat.image)}"
+          alt="${echapperHtml(plat.name)}"
+          loading="lazy"
+          decoding="async"
+          data-plat-img
+        />
+        <span class="plat-media-fallback" aria-hidden="true">${echapperHtml(plat.name)}</span>
+      </div>`
+    : `<div class="plat-media plat-media--vide" aria-hidden="true">
+        <span class="plat-media-fallback">${echapperHtml(plat.name)}</span>
+      </div>`;
+
   return `
     <article class="carte-relief carte-relief--interactive carte-plat">
-      <div>
-        <div class="plat-entete">
-          <span class="plat-badge-emoji" aria-hidden="true">${echapperHtml(plat.emoji)}</span>
+      ${blocMedia}
+      <div class="plat-corps">
+        <div>
           <span class="plat-categorie">${echapperHtml(plat.category)}</span>
+          <h3 class="plat-titre">${echapperHtml(plat.name)}</h3>
+          <p class="plat-description">${echapperHtml(plat.description)}</p>
         </div>
-        <h3 class="plat-titre" style="margin-top: 12px;">${echapperHtml(plat.name)}</h3>
-        <p class="plat-description">${echapperHtml(plat.description)}</p>
-      </div>
-      <div class="plat-pied">
-        <span class="plat-prix tabular-nums">${formaterPrix(plat.price)}</span>
-        ${boutonAction}
+        <div class="plat-pied">
+          <span class="plat-prix tabular-nums">${formaterPrix(plat.price)}</span>
+          ${boutonAction}
+        </div>
       </div>
     </article>
   `;
+}
+
+function activerFallbackImagesPlats(conteneur) {
+  if (!conteneur) return;
+  conteneur.querySelectorAll("img[data-plat-img]").forEach((img) => {
+    const marquerErreur = () => {
+      const parent = img.parentElement;
+      if (parent) parent.classList.add("plat-media--vide");
+      img.remove();
+    };
+    if (img.complete && img.naturalWidth === 0) {
+      marquerErreur();
+    } else {
+      img.addEventListener("error", marquerErreur, { once: true });
+    }
+  });
 }
 
 function rendreVedettes() {
@@ -294,6 +332,7 @@ function rendreVedettes() {
   const idsVedettes = ["pla-moambe", "pla-liboke-ngolo", "gri-tilapia"];
   const vedettes = idsVedettes.map((id) => carte.get(id)).filter(Boolean);
   conteneur.innerHTML = vedettes.map(htmlCartePlat).join("");
+  activerFallbackImagesPlats(conteneur);
 }
 
 function rendreMenu() {
@@ -309,6 +348,7 @@ function rendreMenu() {
   const carte = Array.from(obtenirCartePlats().values());
   const filtres = categorieActive === "Tout" ? carte : carte.filter((p) => p.category === categorieActive);
   grille.innerHTML = filtres.map(htmlCartePlat).join("");
+  activerFallbackImagesPlats(grille);
 }
 
 /* --------------------------------------------------------------------------
@@ -343,7 +383,7 @@ function rendreCommander() {
       return `
         <div class="panier-ligne">
           <div>
-            <h3>${echapperHtml(plat.emoji)} ${echapperHtml(plat.name)}</h3>
+            <h3>${echapperHtml(plat.name)}</h3>
             <div class="tabular-nums" style="font-size: 0.92rem; color: var(--encre-douce); font-weight: 700;">
               ${formaterPrix(plat.price)} × ${item.qty} = <strong>${formaterPrix(totalLigne)}</strong>
             </div>
@@ -376,12 +416,6 @@ function initialiserFormulaireCommande() {
   const form = document.getElementById("form-commander");
   if (!form) return;
 
-  form.addEventListener("change", (e) => {
-    if (e.target && e.target.name === "mode") {
-      rendreCommander();
-    }
-  });
-
   function setErr(inputId, errId, msg) {
     const input = document.getElementById(inputId);
     const err = document.getElementById(errId);
@@ -392,15 +426,47 @@ function initialiserFormulaireCommande() {
     if (err) err.textContent = msg || "";
   }
 
+  form.addEventListener("change", (e) => {
+    if (e.target && e.target.name === "mode") {
+      if (e.target.value !== "Livraison") {
+        setErr("cmd-adresse", "err-cmd-adresse", "");
+      }
+      rendreCommander();
+    }
+  });
+
+  const inputNom = document.getElementById("cmd-nom");
+  const inputTel = document.getElementById("cmd-tel");
+  const inputAdresse = document.getElementById("cmd-adresse");
+
+  if (inputNom) {
+    inputNom.addEventListener("input", () => {
+      if (inputNom.value.trim().length > 0) setErr("cmd-nom", "err-cmd-nom", "");
+    });
+  }
+  if (inputTel) {
+    inputTel.addEventListener("input", () => {
+      if (validerTelephone(inputTel.value)) setErr("cmd-tel", "err-cmd-tel", "");
+    });
+  }
+  if (inputAdresse) {
+    inputAdresse.addEventListener("input", () => {
+      if (inputAdresse.value.trim().length > 0) setErr("cmd-adresse", "err-cmd-adresse", "");
+    });
+  }
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const errServeur = document.getElementById("err-cmd-serveur");
     if (errServeur) errServeur.textContent = "";
 
-    const name = document.getElementById("cmd-nom").value.trim();
-    const phone = document.getElementById("cmd-tel").value.trim();
+    const champNom = document.getElementById("cmd-nom");
+    const champTel = document.getElementById("cmd-tel");
+    const champAdresse = document.getElementById("cmd-adresse");
+    const name = champNom ? champNom.value.trim() : "";
+    const phone = champTel ? champTel.value.trim() : "";
     const mode = form.querySelector('input[name="mode"]:checked')?.value || "Livraison";
-    const address = document.getElementById("cmd-adresse").value.trim();
+    const address = champAdresse ? champAdresse.value.trim() : "";
     const pay = form.querySelector('input[name="pay"]:checked')?.value || "Espèces";
     const note = document.getElementById("cmd-note").value.trim();
     const items = lirePanier();
@@ -408,25 +474,25 @@ function initialiserFormulaireCommande() {
     let invalide = null;
     if (name.length < 2) {
       setErr("cmd-nom", "err-cmd-nom", "Veuillez saisir votre nom (minimum 2 caractères).");
-      invalide = invalide || document.getElementById("cmd-nom");
+      invalide = invalide || champNom;
     } else {
       setErr("cmd-nom", "err-cmd-nom", "");
     }
 
     if (!validerTelephone(phone)) {
-      setErr(
-        "cmd-tel",
-        "err-cmd-tel",
-        "Téléphone invalide : 8 à 20 caractères parmi chiffres, + et espaces."
-      );
-      invalide = invalide || document.getElementById("cmd-tel");
+      setErr("cmd-tel", "err-cmd-tel", "Numéro invalide. Exemple : +242 06 886 65 16");
+      invalide = invalide || champTel;
     } else {
       setErr("cmd-tel", "err-cmd-tel", "");
     }
 
-    if (mode === "Livraison" && address.length < 4) {
-      setErr("cmd-adresse", "err-cmd-adresse", "L'adresse de livraison est obligatoire.");
-      invalide = invalide || document.getElementById("cmd-adresse");
+    if (mode === "Livraison") {
+      if (!address) {
+        setErr("cmd-adresse", "err-cmd-adresse", "L'adresse de livraison est obligatoire");
+        invalide = invalide || champAdresse;
+      } else {
+        setErr("cmd-adresse", "err-cmd-adresse", "");
+      }
     } else {
       setErr("cmd-adresse", "err-cmd-adresse", "");
     }
@@ -450,7 +516,15 @@ function initialiserFormulaireCommande() {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, mode, address, note, pay, items })
+        body: JSON.stringify({
+          name,
+          phone,
+          mode,
+          address: mode === "Livraison" ? address : "",
+          note,
+          pay,
+          items
+        })
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ref) {
@@ -492,6 +566,19 @@ function initialiserReservation() {
     if (err) err.textContent = msg || "";
   }
 
+  const resNomEl = document.getElementById("res-nom");
+  const resTelEl = document.getElementById("res-tel");
+  if (resNomEl) {
+    resNomEl.addEventListener("input", () => {
+      if (resNomEl.value.trim().length > 0) setErr("res-nom", "err-res-nom", "");
+    });
+  }
+  if (resTelEl) {
+    resTelEl.addEventListener("input", () => {
+      if (validerTelephone(resTelEl.value)) setErr("res-tel", "err-res-tel", "");
+    });
+  }
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const errServeur = document.getElementById("err-res-serveur");
@@ -516,7 +603,7 @@ function initialiserReservation() {
     }
 
     if (!validerTelephone(phone)) {
-      setErr("res-tel", "err-res-tel", "Téléphone invalide (8 à 20 caractères : chiffres, +, espaces).");
+      setErr("res-tel", "err-res-tel", "Numéro invalide. Exemple : +242 06 886 65 16");
       invalide = invalide || document.getElementById("res-tel");
     } else {
       setErr("res-tel", "err-res-tel", "");

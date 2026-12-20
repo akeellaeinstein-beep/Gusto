@@ -78,11 +78,9 @@ function nettoyerChaine(valeur, maxLongueur) {
 
 function validerTelephone(telephone) {
   if (typeof telephone !== "string") return false;
-  const nettoye = telephone.trim();
-  if (nettoye.length < 8 || nettoye.length > 20) return false;
-  if (!/^[0-9+ ]+$/.test(nettoye)) return false;
-  const chiffres = nettoye.replace(/\D/g, "");
-  return chiffres.length >= 8;
+  const nettoye = telephone.replace(/[\s.-]+/g, "");
+  if (!nettoye) return false;
+  return /^(?:\+242\d{9}|0\d{9}|\d{9})$/.test(nettoye);
 }
 
 function genererReference(prefixe) {
@@ -211,7 +209,7 @@ async function lireCorpsJson(req) {
 
 async function enregistrerNouvelleCommande(corps, store, statutInitial = "pending", origine = "web") {
   const name = nettoyerChaine(corps.name, 80);
-  const phone = nettoyerChaine(corps.phone, 20);
+  const phone = nettoyerChaine(corps.phone, 25);
   const mode = nettoyerChaine(corps.mode, 30);
   const address = nettoyerChaine(corps.address, 220);
   const note = nettoyerChaine(corps.note, 300);
@@ -222,15 +220,15 @@ async function enregistrerNouvelleCommande(corps, store, statutInitial = "pendin
   }
   if (!validerTelephone(phone)) {
     return {
-      erreur: "Numéro de téléphone invalide (8 à 20 caractères parmi chiffres, + et espaces).",
+      erreur: "Numéro invalide. Exemple : +242 06 886 65 16",
       code: 400
     };
   }
   if (!MODES_AUTORISES.has(mode)) {
     return { erreur: "Mode de commande invalide.", code: 400 };
   }
-  if (mode === "Livraison" && address.length < 4) {
-    return { erreur: "L'adresse de livraison est obligatoire.", code: 400 };
+  if (mode === "Livraison" && !address) {
+    return { erreur: "L'adresse de livraison est obligatoire", code: 400 };
   }
   if (!PAIEMENTS_AUTORISES.has(pay)) {
     return { erreur: "Moyen de paiement invalide.", code: 400 };
@@ -423,7 +421,7 @@ async function enregistrerNouvelleReservation(
   origine = "web"
 ) {
   const name = nettoyerChaine(corps.name, 80);
-  const phone = nettoyerChaine(corps.phone, 20);
+  const phone = nettoyerChaine(corps.phone, 25);
   const date = nettoyerChaine(corps.date, 10);
   const time = nettoyerChaine(corps.time, 5);
   const guests = Number(corps.guests);
@@ -434,7 +432,7 @@ async function enregistrerNouvelleReservation(
   }
   if (!validerTelephone(phone)) {
     return {
-      erreur: "Numéro de téléphone invalide (8 à 20 caractères parmi chiffres, + et espaces).",
+      erreur: "Numéro invalide. Exemple : +242 06 886 65 16",
       code: 400
     };
   }
