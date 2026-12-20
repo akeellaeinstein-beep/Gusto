@@ -446,7 +446,7 @@ function initialiserFormulaireCommande() {
   }
   if (inputTel) {
     inputTel.addEventListener("input", () => {
-      if (validerTelephone(inputTel.value)) setErr("cmd-tel", "err-cmd-tel", "");
+      setErr("cmd-tel", "err-cmd-tel", "");
     });
   }
   if (inputAdresse) {
@@ -575,7 +575,7 @@ function initialiserReservation() {
   }
   if (resTelEl) {
     resTelEl.addEventListener("input", () => {
-      if (validerTelephone(resTelEl.value)) setErr("res-tel", "err-res-tel", "");
+      setErr("res-tel", "err-res-tel", "");
     });
   }
 

@@ -248,6 +248,13 @@ p {
   padding-block: 6px;
 }
 
+@media (max-width: 480px) {
+  .entete-interne {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}
+
 .marque {
   display: inline-flex;
   align-items: center;
@@ -1227,6 +1234,7 @@ textarea.champ-saisie {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 20px;
+  scroll-margin-top: 84px;
 }
 
 .staff-commandes {
